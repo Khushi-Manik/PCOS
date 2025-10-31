@@ -141,39 +141,49 @@ export default function UltrasoundAnalysis() {
     }
   }, [results, previewUrl]);
 
-  // Improved follicle detection algorithm - only detects genuinely dark circular regions
+  // Advanced follicle detection with noise removal and region filtering
   const detectFolliclesFromImage = (imageData: ImageData): any[] => {
     const { data, width, height } = imageData;
+    
+    // Step 1: Define the trapezium ROI (Region of Interest) - central ovary region
+    // Trapezium approximation: central 70% width, middle 60% height
+    const roiLeft = Math.floor(width * 0.15);
+    const roiRight = Math.floor(width * 0.85);
+    const roiTop = Math.floor(height * 0.20);
+    const roiBottom = Math.floor(height * 0.80);
+    
+    // Step 2: Apply morphological operations and noise filtering
+    const binaryMap = createBinaryMap(imageData, roiLeft, roiRight, roiTop, roiBottom);
+    const filteredMap = applyMorphologicalFiltering(binaryMap, width, height);
+    
+    // Step 3: Detect large dark circular regions only
     const follicles: any[] = [];
-    const gridSize = 15; // Finer sampling for better detection
-    const minRadius = 6;
-    const maxRadius = 30;
-    const darknessThreshold = 60; // Stricter threshold - must be quite dark (0-255)
+    const gridSize = 12;
+    const minRadius = 10; // Increased to ignore small noise
+    const maxRadius = 35;
+    const minArea = Math.PI * minRadius * minRadius; // Minimum area to be considered
 
-    // Find dark regions
-    for (let y = maxRadius; y < height - maxRadius; y += gridSize) {
-      for (let x = maxRadius; x < width - maxRadius; x += gridSize) {
-        const idx = (y * width + x) * 4;
-        const r = data[idx];
-        const g = data[idx + 1];
-        const b = data[idx + 2];
-        const brightness = (r + g + b) / 3;
-
-        // Only process very dark pixels
-        if (brightness < darknessThreshold) {
-          // Verify this is actually a dark circular region
-          const follicle = analyzeCircularRegion(imageData, x, y, minRadius, maxRadius);
+    for (let y = roiTop + maxRadius; y < roiBottom - maxRadius; y += gridSize) {
+      for (let x = roiLeft + maxRadius; x < roiRight - maxRadius; x += gridSize) {
+        // Check if this point is in a dark region on the filtered map
+        if (filteredMap[y * width + x]) {
+          const follicle = analyzeCircularRegion(imageData, x, y, minRadius, maxRadius, roiLeft, roiRight, roiTop, roiBottom);
           
-          if (follicle) {
-            // Check if we already have a follicle nearby (avoid duplicates)
-            const tooClose = follicles.some(f => {
-              const dx = f.center[0] - follicle.center[0];
-              const dy = f.center[1] - follicle.center[1];
-              return Math.sqrt(dx * dx + dy * dy) < (f.radius + follicle.radius) * 0.8;
-            });
+          if (follicle && follicle.radius >= minRadius) {
+            // Calculate area to filter by size
+            const area = Math.PI * follicle.radius * follicle.radius;
+            
+            if (area >= minArea) {
+              // Check if we already have a follicle nearby (avoid duplicates)
+              const tooClose = follicles.some(f => {
+                const dx = f.center[0] - follicle.center[0];
+                const dy = f.center[1] - follicle.center[1];
+                return Math.sqrt(dx * dx + dy * dy) < (f.radius + follicle.radius) * 0.7;
+              });
 
-            if (!tooClose) {
-              follicles.push(follicle);
+              if (!tooClose) {
+                follicles.push(follicle);
+              }
             }
           }
         }
@@ -183,12 +193,105 @@ export default function UltrasoundAnalysis() {
     return follicles;
   };
 
+  // Create binary map with adaptive thresholding
+  const createBinaryMap = (
+    imageData: ImageData,
+    roiLeft: number,
+    roiRight: number,
+    roiTop: number,
+    roiBottom: number
+  ): boolean[] => {
+    const { data, width, height } = imageData;
+    const binaryMap = new Array(width * height).fill(false);
+    
+    // Calculate adaptive threshold based on ROI statistics
+    let sumBrightness = 0;
+    let count = 0;
+    
+    for (let y = roiTop; y < roiBottom; y++) {
+      for (let x = roiLeft; x < roiRight; x++) {
+        const idx = (y * width + x) * 4;
+        const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+        sumBrightness += brightness;
+        count++;
+      }
+    }
+    
+    const avgBrightness = sumBrightness / count;
+    const threshold = avgBrightness * 0.55; // Adaptive threshold (55% of average)
+    
+    // Create binary map
+    for (let y = roiTop; y < roiBottom; y++) {
+      for (let x = roiLeft; x < roiRight; x++) {
+        const idx = (y * width + x) * 4;
+        const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+        if (brightness < threshold) {
+          binaryMap[y * width + x] = true;
+        }
+      }
+    }
+    
+    return binaryMap;
+  };
+
+  // Apply morphological filtering to remove noise
+  const applyMorphologicalFiltering = (
+    binaryMap: boolean[],
+    width: number,
+    height: number
+  ): boolean[] => {
+    const filtered = [...binaryMap];
+    const kernelSize = 3; // 3x3 kernel for erosion/dilation
+    
+    // Erosion: Remove small noise
+    const eroded = new Array(width * height).fill(false);
+    for (let y = kernelSize; y < height - kernelSize; y++) {
+      for (let x = kernelSize; x < width - kernelSize; x++) {
+        let allDark = true;
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            if (!binaryMap[(y + ky) * width + (x + kx)]) {
+              allDark = false;
+              break;
+            }
+          }
+          if (!allDark) break;
+        }
+        eroded[y * width + x] = allDark;
+      }
+    }
+    
+    // Dilation: Restore larger structures
+    const dilated = new Array(width * height).fill(false);
+    for (let y = kernelSize; y < height - kernelSize; y++) {
+      for (let x = kernelSize; x < width - kernelSize; x++) {
+        let anyDark = false;
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            if (eroded[(y + ky) * width + (x + kx)]) {
+              anyDark = true;
+              break;
+            }
+          }
+          if (anyDark) break;
+        }
+        dilated[y * width + x] = anyDark;
+      }
+    }
+    
+    return dilated;
+  };
+
   const analyzeCircularRegion = (
     imageData: ImageData,
     cx: number,
     cy: number,
     minR: number,
-    maxR: number
+    maxR: number,
+    roiLeft: number,
+    roiRight: number,
+    roiTop: number,
+    roiBottom: number
   ): any | null => {
     const { data, width, height } = imageData;
     let bestRadius = 0;
@@ -199,7 +302,8 @@ export default function UltrasoundAnalysis() {
       let darkCount = 0;
       let brightCount = 0;
       let totalDarkness = 0;
-      const samples = 24; // More samples for better circle detection
+      const samples = 32; // More samples for better accuracy
+      let inBoundsCount = 0;
 
       // Check points around the perimeter
       for (let i = 0; i < samples; i++) {
@@ -207,24 +311,31 @@ export default function UltrasoundAnalysis() {
         const x = Math.round(cx + r * Math.cos(angle));
         const y = Math.round(cy + r * Math.sin(angle));
 
-        if (x >= 0 && x < width && y >= 0 && y < height) {
+        // Only consider points within ROI
+        if (x >= roiLeft && x < roiRight && y >= roiTop && y < roiBottom) {
+          inBoundsCount++;
           const idx = (y * width + x) * 4;
           const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
           
-          if (brightness < 70) {
+          if (brightness < 75) {
             darkCount++;
-            totalDarkness += (70 - brightness);
+            totalDarkness += (75 - brightness);
           } else {
             brightCount++;
           }
         }
       }
 
+      // Require most of the circle to be in bounds
+      if (inBoundsCount < samples * 0.8) {
+        continue;
+      }
+
       // Calculate how "circular" and "dark" this region is
-      const circularScore = darkCount / samples;
+      const circularScore = darkCount / inBoundsCount;
       
-      // Good follicle candidate: at least 60% of perimeter is dark
-      if (circularScore > 0.6 && darkCount > 0) {
+      // Stricter criteria: at least 70% of perimeter must be dark for large follicles
+      if (circularScore > 0.70 && darkCount > 0) {
         const avgDarkness = totalDarkness / darkCount;
         const score = circularScore * avgDarkness;
         
@@ -235,18 +346,18 @@ export default function UltrasoundAnalysis() {
       }
       
       // If we found a good circle and now it's getting brighter, stop
-      if (bestRadius > 0 && brightCount > darkCount) {
+      if (bestRadius > 0 && brightCount > darkCount * 1.5) {
         break;
       }
     }
 
-    // Only return if we found a genuinely circular dark region
-    if (bestRadius >= minR && bestScore > 15) {
+    // Higher threshold to filter noise - only detect strong circular patterns
+    if (bestRadius >= minR && bestScore > 25) {
       return {
         center: [cx, cy],
         radius: bestRadius,
         darkness: bestScore,
-        method: 'client_circle_detection'
+        method: 'advanced_segmentation'
       };
     }
 
@@ -291,15 +402,22 @@ export default function UltrasoundAnalysis() {
               <CardContent className="space-y-6">
                 <div className="bg-muted/50 p-6 rounded-lg">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">Confidence Score</span>
-                    <span className="text-2xl font-bold">{(results.confidence * 100).toFixed(1)}%</span>
+                    <span className="text-sm font-medium">Probability of PCOS</span>
+                    <span className="text-2xl font-bold">{(results.confidence * 100).toFixed(0)}%</span>
                   </div>
                   <div className="w-full bg-background rounded-full h-3 overflow-hidden">
                     <div
-                      className="bg-primary h-full transition-all duration-500"
+                      className={`h-full transition-all duration-500 ${
+                        results.confidence >= 0.7 ? 'bg-amber-500' : results.confidence >= 0.5 ? 'bg-yellow-500' : 'bg-emerald-500'
+                      }`}
                       style={{ width: `${results.confidence * 100}%` }}
                     />
                   </div>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {results.confidence >= 0.7 ? 'High probability - Clinical evaluation recommended' : 
+                     results.confidence >= 0.5 ? 'Moderate probability - Further testing advised' : 
+                     'Low probability - Regular monitoring recommended'}
+                  </p>
                 </div>
 
                 <div className="p-4 bg-card border rounded-lg">

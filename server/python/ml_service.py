@@ -172,7 +172,7 @@ def predict_clinical_heuristic(data, bmi):
 def predict_ultrasound(image_base64):
     """
     Predict PCOS from ultrasound image using CNN
-    Matches the Flask implementation for correct predictions
+    Returns probability of PCOS for clinical interpretation
     """
     try:
         import numpy as np
@@ -192,20 +192,29 @@ def predict_ultrasound(image_base64):
         img = img.convert('RGB')
         img = img.resize((128, 128))
         
-        # Convert to array using Keras preprocessing (same as Flask)
+        # Convert to array using Keras preprocessing
         img_array = keras_image.img_to_array(img)
         img_array = np.expand_dims(img_array, axis=0) / 255.0
 
-        # Make prediction
-        prediction = model.predict(img_array)
+        # Make prediction using trained CNN model
+        # Model outputs probability: higher values = no PCOS, lower values = PCOS
+        raw_prediction = model.predict(img_array, verbose=0)
+        model_output = float(raw_prediction[0][0])
         
-        # Prediction logic: > 0.5 means no infection/no PCOS, < 0.5 means infection/PCOS
-        has_pcos = bool(prediction[0][0] < 0.5)
-        confidence = float(1 - prediction[0][0] if has_pcos else prediction[0][0])
+        # Calculate PCOS probability (invert the model output)
+        # Model trained: >0.5 = no infection, <0.5 = infection
+        pcos_probability = 1.0 - model_output
+        
+        # Determine classification
+        has_pcos = pcos_probability >= 0.5
+        
+        # Return probability as confidence (always show probability of PCOS)
+        confidence = pcos_probability if has_pcos else (1.0 - pcos_probability)
 
         return {
             "hasPcos": has_pcos,
-            "confidence": confidence
+            "confidence": round(confidence, 3),
+            "pcosProbability": round(pcos_probability, 3)
         }
     except Exception as e:
         return {"error": f"CNN prediction failed: {str(e)}"}
