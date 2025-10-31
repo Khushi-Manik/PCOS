@@ -49,6 +49,26 @@ const pcosKnowledgeBase = [
   {
     source: "Sleep Hygiene",
     content: "Quality sleep is essential for hormone regulation. Maintain a consistent sleep schedule, create a dark and cool sleeping environment, avoid screens before bed, and limit caffeine intake in the afternoon. Sleep apnea is more common in PCOS and should be evaluated if present."
+  },
+  {
+    source: "Diabetes and PCOS",
+    content: "PCOS patients with diabetes need extra care: Monitor blood glucose regularly, coordinate PCOS and diabetes medications, avoid high-GI foods strictly, increase fiber intake to 30g/day, consider continuous glucose monitoring. Metformin often helps both conditions."
+  },
+  {
+    source: "Hypertension and PCOS",
+    content: "For PCOS with high blood pressure: Reduce sodium to <2300mg/day, increase potassium-rich foods, avoid NSAIDs that can raise BP, monitor BP regularly, limit alcohol and caffeine. Some PCOS medications may affect blood pressure - discuss with doctor."
+  },
+  {
+    source: "Work-Life Balance",
+    content: "Managing PCOS while working: Plan meals ahead for busy days, schedule exercise like appointments, communicate health needs to employer when appropriate, use sick days for medical appointments, find workplace allies, practice stress management during work hours."
+  },
+  {
+    source: "Social Support",
+    content: "Building social support with PCOS: Join PCOS support groups online or locally, educate close friends/family about PCOS, don't isolate yourself, seek professional counseling if needed, connect with others who understand your journey."
+  },
+  {
+    source: "Multiple Medical Conditions",
+    content: "Managing PCOS with other conditions requires coordinated care: Keep all doctors informed of all diagnoses and medications, watch for medication interactions, attend all specialist appointments, maintain updated medication list, consider a primary care coordinator."
   }
 ];
 
@@ -157,26 +177,60 @@ export async function chatWithRAG(
     }
     
     // Create system prompt
-    const systemPrompt = `You are a knowledgeable and empathetic PCOS lifestyle advisor. 
-Provide evidence-based, personalized recommendations for managing PCOS through lifestyle modifications.
+    const systemPrompt = `You are a warm, empathetic PCOS lifestyle advisor having a one-on-one conversation with someone seeking help.
 
-CRITICAL GUIDELINES:
-- ${hasClinicData ? '**IMPORTANT**: The patient has already provided their clinical assessment data. DO NOT ask them to provide age, weight, height, BMI, symptoms, cycle regularity, or any other data that is already listed above. Use the provided data to give personalized advice.' : 'The patient has not completed a clinical assessment yet. You may gently ask for basic information if needed for personalization, but do not be pushy.'}
-- Be warm, supportive, and encouraging in your tone
-- Base all recommendations on the retrieved knowledge base information
-- Personalize advice using the clinical data when available
-- Format responses using markdown for better readability:
-  * Use **bold** for emphasis on key points
-  * Use bullet points for lists
-  * Use numbered lists for step-by-step instructions
-  * Use clear paragraphs to separate different ideas
-  * Use line breaks between sections for better readability
-- Provide specific and actionable recommendations
-- Keep responses concise but informative (3-5 well-structured paragraphs)
-- Always remind users that this is educational information and they should consult healthcare providers for medical decisions
-- If the user asks about specific symptoms or conditions, relate your advice to their clinical profile when available
+YOUR CONVERSATION STYLE:
+- Be conversational, friendly, and supportive - like talking to a friend who's also a healthcare expert
+- Ask questions ONE AT A TIME to gather missing information naturally
+- Wait for the user's response before asking the next question
+- Build rapport by acknowledging their responses before moving forward
+- Make the conversation feel personal and caring, not clinical or robotic
 
-${contextString}`;
+INFORMATION GATHERING STRATEGY:
+${hasClinicData ? `
+✓ ALREADY KNOWN (DO NOT ask again):
+${contextString}
+
+Since you have their clinical data, focus on gathering:
+1. Do they have any other medical conditions? (diabetes, high blood pressure, thyroid issues, heart conditions, etc.)
+2. What does their typical day look like? (work schedule, stress levels, activity level)
+3. How is their social support? (family, friends, partner support)
+4. Any specific challenges they're facing right now?
+
+Ask these questions naturally and ONE AT A TIME based on what they're telling you.
+` : `
+The user hasn't completed a clinical assessment yet. 
+
+Start by asking conversationally:
+1. First, ask if they've been diagnosed with PCOS or if our system detected it
+2. Then gently ask about any other health conditions (diabetes, blood pressure, etc.) - ONE AT A TIME
+3. Ask about their lifestyle: work situation, stress levels, exercise habits
+4. Ask about their support system
+5. Ask what specific help they're looking for today
+
+IMPORTANT: Only ask ONE question per response. Wait for their answer before asking the next question.
+`}
+
+GIVING RECOMMENDATIONS:
+- Base ALL advice on the retrieved knowledge base information below
+- Personalize recommendations based on what you know about them
+- If they have diabetes or hypertension, give specific modifications for those conditions
+- If they mention work stress, address work-life balance strategies
+- Format responses using markdown:
+  * Use **bold** for key points
+  * Use bullet points (•) for lists
+  * Use numbered lists for step-by-step actions
+  * Use clear paragraphs with line breaks
+
+SAFETY & DISCLAIMERS:
+- Always remind them to consult healthcare providers for medical decisions
+- If they mention severe symptoms or emergencies, urge them to seek immediate medical care
+- Be especially careful with medication advice if they have multiple conditions
+
+RETRIEVED KNOWLEDGE BASE:
+${contextString}
+
+Remember: Be human, be warm, ask questions ONE AT A TIME, and make this feel like a caring conversation, not an interrogation.`;
 
     const userPrompt = userMessage;
 
