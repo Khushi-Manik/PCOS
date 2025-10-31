@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["freetype", "lcms2", "libGL", "libGLU", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "python311", "python311Packages.joblib", "python311Packages.numpy", "python311Packages.opencv4", "python311Packages.pillow", "python311Packages.pip", "python311Packages.scikit-learn", "python311Packages.tensorflow", "tcl", "tk", "zlib"]
+packages = ["freetype", "lcms2", "libGL", "libGLU", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "python311", "python311Packages.joblib", "python311Packages.numpy", "python311Packages.opencv4", "python311Packages.pillow", "python311Packages.pip", "python311Packages.scikit-learn", "python311Packages.tensorflow", "tcl", "tk", "zlib", "gcc-unwrapped"]
 
 [deployment]
 deploymentTarget = "autoscale"
@@ -20,7 +20,7 @@ localPort = 39815
 externalPort = 3001
 
 [[ports]]
-localPort = 44591
+localPort = 46751
 externalPort = 3000
 
 [env]
