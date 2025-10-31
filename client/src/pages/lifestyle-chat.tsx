@@ -125,7 +125,7 @@ export default function LifestyleChat() {
         message: userMessage,
         assessmentId: assessmentId || undefined,
       });
-      return response;
+      return response.json();
     },
     onSuccess: (data) => {
       setMessages(prev => [...prev, {
