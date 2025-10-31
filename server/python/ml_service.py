@@ -9,18 +9,20 @@ import base64
 from io import BytesIO
 
 # Model paths
-MODEL_DIR = Path(__file__).parent
-RF_MODEL_PATH = MODEL_DIR / "randomforest.joblib"
-CNN_MODEL_PATH = MODEL_DIR / "cnn.h5"
+MODEL_DIR = Path(__file__).parent.parent / "models"
+CLINICAL_MODEL_PATH = MODEL_DIR / "clinical_model.pkl"
+CNN_MODEL_PATH = MODEL_DIR / "cnn_model.h5"
 
-def load_random_forest_model():
-    """Load the Random Forest model"""
+def load_clinical_model():
+    """Load the clinical PCOS prediction model"""
     try:
-        import joblib
+        import pickle
         import numpy as np
-        model = joblib.load(RF_MODEL_PATH)
+        with open(CLINICAL_MODEL_PATH, 'rb') as f:
+            model = pickle.load(f)
         return model
     except Exception as e:
+        print(f"Error loading clinical model: {e}", file=sys.stderr)
         return None
 
 def load_cnn_model():
@@ -40,7 +42,7 @@ def predict_clinical(data):
     bmi = data.get('weight', 0) / ((data.get('height', 165) / 100) ** 2)
     
     try:
-        model = load_random_forest_model()
+        model = load_clinical_model()
         if model is None:
             # Use heuristic-based prediction as fallback
             return predict_clinical_heuristic(data, bmi)

@@ -50,12 +50,14 @@ export default function ClinicalAssessment() {
       age: 25,
       weight: 60,
       height: 165,
+      cycleLength: undefined,
       cycleRegularity: "regular",
       hairGrowth: false,
       pimples: false,
       hairLoss: false,
       weightGain: false,
       skinDarkening: false,
+      marriageStatus: undefined,
       fastFood: false,
     },
   });
@@ -283,6 +285,7 @@ export default function ClinicalAssessment() {
                             type="number"
                             placeholder="28"
                             {...field}
+                            value={field.value ?? ''}
                             data-testid="input-cycle-length"
                           />
                         </FormControl>
@@ -475,6 +478,7 @@ export default function ClinicalAssessment() {
                           type="number"
                           placeholder="0"
                           {...field}
+                          value={field.value ?? ''}
                           data-testid="input-marriage-status"
                         />
                       </FormControl>
