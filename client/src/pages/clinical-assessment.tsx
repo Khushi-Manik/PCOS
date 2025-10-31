@@ -19,24 +19,21 @@ const clinicalFormSchema = z.object({
   age: z.coerce.number().min(12).max(100),
   weight: z.coerce.number().min(20).max(300),
   height: z.coerce.number().min(100).max(250),
-  cycleLength: z.coerce.number().min(15).max(90).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
+  cycleLength: z.preprocess(
+    (val) => val === '' || val === null || val === undefined ? undefined : Number(val),
+    z.number().min(15).max(90).optional()
+  ),
   cycleRegularity: z.enum(["regular", "irregular"]),
-  fsh: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  lh: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  tsh: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  amh: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  prl: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  vitD3: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  fastingBloodSugar: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  hba1c: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  totalCholesterol: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  hdl: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  ldl: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  triglycerides: z.coerce.number().min(0).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  hirsutism: z.boolean().default(false),
-  acne: z.boolean().default(false),
+  hairGrowth: z.boolean().default(false),
+  pimples: z.boolean().default(false),
   hairLoss: z.boolean().default(false),
   weightGain: z.boolean().default(false),
+  skinDarkening: z.boolean().default(false),
+  marriageStatus: z.preprocess(
+    (val) => val === '' || val === null || val === undefined ? undefined : Number(val),
+    z.number().min(0).max(50).optional()
+  ),
+  fastFood: z.boolean().default(false),
 });
 
 type ClinicalFormData = z.infer<typeof clinicalFormSchema>;
@@ -54,10 +51,12 @@ export default function ClinicalAssessment() {
       weight: 60,
       height: 165,
       cycleRegularity: "regular",
-      hirsutism: false,
-      acne: false,
+      hairGrowth: false,
+      pimples: false,
       hairLoss: false,
       weightGain: false,
+      skinDarkening: false,
+      fastFood: false,
     },
   });
 
@@ -188,7 +187,7 @@ export default function ClinicalAssessment() {
           </Link>
           <h1 className="text-4xl font-bold font-heading mb-2">Clinical Assessment</h1>
           <p className="text-muted-foreground">
-            Complete this comprehensive health questionnaire for AI-powered PCOS risk assessment.
+            Complete this PCOS risk assessment with 13 key health parameters.
           </p>
         </div>
 
@@ -305,8 +304,8 @@ export default function ClinicalAssessment() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="regular">Regular</SelectItem>
-                            <SelectItem value="irregular">Irregular</SelectItem>
+                            <SelectItem value="regular">Regular (R)</SelectItem>
+                            <SelectItem value="irregular">Irregular (I)</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -317,391 +316,185 @@ export default function ClinicalAssessment() {
               </CardContent>
             </Card>
 
-            {/* Hormonal Markers */}
+            {/* Clinical Symptoms */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-xl font-heading">Hormonal Markers</CardTitle>
-                <CardDescription>Laboratory test results (if available)</CardDescription>
+                <CardTitle className="text-xl font-heading">Clinical Symptoms</CardTitle>
+                <CardDescription>Check all symptoms that apply to you</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="fsh"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>FSH</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-fsh"
-                          />
-                        </FormControl>
-                        <FormDescription>mIU/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="lh"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>LH</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-lh"
-                          />
-                        </FormControl>
-                        <FormDescription>mIU/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="tsh"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>TSH</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-tsh"
-                          />
-                        </FormControl>
-                        <FormDescription>μIU/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="amh"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>AMH</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-amh"
-                          />
-                        </FormControl>
-                        <FormDescription>ng/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="prl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Prolactin</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-prl"
-                          />
-                        </FormControl>
-                        <FormDescription>ng/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="vitD3"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Vitamin D3</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-vitd3"
-                          />
-                        </FormControl>
-                        <FormDescription>ng/mL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <FormField
+                  control={form.control}
+                  name="hairGrowth"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-hair-growth"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Excessive Hair Growth (Hirsutism)</FormLabel>
+                        <FormDescription>
+                          Abnormal hair growth on face, chest, or back
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="pimples"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-pimples"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Pimples/Acne</FormLabel>
+                        <FormDescription>
+                          Persistent acne or pimples
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="hairLoss"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-hair-loss"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Hair Loss</FormLabel>
+                        <FormDescription>
+                          Thinning or hair loss (especially male-pattern baldness)
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="weightGain"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-weight-gain"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Unexplained Weight Gain</FormLabel>
+                        <FormDescription>
+                          Recent or persistent weight gain without change in diet
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="skinDarkening"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-skin-darkening"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Skin Darkening</FormLabel>
+                        <FormDescription>
+                          Dark patches of skin (especially in neck, armpits, groin)
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="fastFood"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-fast-food"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>Regular Fast Food Consumption</FormLabel>
+                        <FormDescription>
+                          Do you consume fast food regularly (3+ times per week)?
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
-            {/* Metabolic Markers */}
+            {/* Lifestyle Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-xl font-heading">Metabolic Markers</CardTitle>
-                <CardDescription>Blood sugar and lipid panel results (if available)</CardDescription>
+                <CardTitle className="text-xl font-heading">Lifestyle Information</CardTitle>
+                <CardDescription>Additional lifestyle factors</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="fastingBloodSugar"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Fasting Blood Sugar</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-fbs"
-                          />
-                        </FormControl>
-                        <FormDescription>mg/dL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="hba1c"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>HbA1c</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-hba1c"
-                          />
-                        </FormControl>
-                        <FormDescription>%</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="totalCholesterol"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Total Cholesterol</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-cholesterol"
-                          />
-                        </FormControl>
-                        <FormDescription>mg/dL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="hdl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>HDL</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-hdl"
-                          />
-                        </FormControl>
-                        <FormDescription>mg/dL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="ldl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>LDL</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-ldl"
-                          />
-                        </FormControl>
-                        <FormDescription>mg/dL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="triglycerides"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Triglycerides</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            placeholder="Optional"
-                            {...field}
-                            
-                            data-testid="input-triglycerides"
-                          />
-                        </FormControl>
-                        <FormDescription>mg/dL</FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                <FormField
+                  control={form.control}
+                  name="marriageStatus"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Years Since Marriage</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="0"
+                          {...field}
+                          data-testid="input-marriage-status"
+                        />
+                      </FormControl>
+                      <FormDescription>Optional - Leave blank if not applicable</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
-            {/* Clinical Signs */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-xl font-heading">Clinical Signs & Symptoms</CardTitle>
-                <CardDescription>Select any symptoms you're experiencing</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="hirsutism"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="checkbox-hirsutism"
-                          />
-                        </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel className="cursor-pointer">Hirsutism</FormLabel>
-                          <FormDescription>Excessive hair growth</FormDescription>
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="acne"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="checkbox-acne"
-                          />
-                        </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel className="cursor-pointer">Acne</FormLabel>
-                          <FormDescription>Persistent acne</FormDescription>
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="hairLoss"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="checkbox-hairloss"
-                          />
-                        </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel className="cursor-pointer">Hair Loss</FormLabel>
-                          <FormDescription>Thinning hair or hair loss</FormDescription>
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="weightGain"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            data-testid="checkbox-weightgain"
-                          />
-                        </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel className="cursor-pointer">Weight Gain</FormLabel>
-                          <FormDescription>Unexplained weight gain</FormDescription>
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="flex gap-4">
-              <Button
-                type="submit"
-                size="lg"
-                className="flex-1"
-                disabled={mutation.isPending}
-                data-testid="button-submit-assessment"
-              >
-                {mutation.isPending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Activity className="w-4 h-4 mr-2" />
-                    Analyze Assessment
-                  </>
-                )}
-              </Button>
-            </div>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={mutation.isPending}
+              data-testid="button-submit-assessment"
+            >
+              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {mutation.isPending ? 'Analyzing...' : 'Analyze Assessment'}
+            </Button>
           </form>
         </Form>
       </div>

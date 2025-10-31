@@ -3,40 +3,24 @@ import { pgTable, text, varchar, timestamp, integer, real, json, boolean } from 
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Clinical Assessment Schema
+// Clinical Assessment Schema - 13 Core Parameters
 export const clinicalAssessments = pgTable("clinical_assessments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  // Patient Information
-  age: integer("age").notNull(),
-  weight: real("weight").notNull(), // in kg
-  height: real("height").notNull(), // in cm
-  bmi: real("bmi"),
   
-  // Menstrual Information
-  cycleLength: integer("cycle_length"), // in days
-  cycleRegularity: text("cycle_regularity").notNull(), // regular/irregular
-  
-  // Hormonal Markers
-  fsh: real("fsh"), // FSH levels
-  lh: real("lh"), // LH levels
-  tsh: real("tsh"), // TSH levels
-  amh: real("amh"), // AMH levels
-  prl: real("prl"), // Prolactin levels
-  vitD3: real("vit_d3"), // Vitamin D3 levels
-  
-  // Metabolic Markers
-  fastingBloodSugar: real("fasting_blood_sugar"),
-  hba1c: real("hba1c"),
-  totalCholesterol: real("total_cholesterol"),
-  hdl: real("hdl"),
-  ldl: real("ldl"),
-  triglycerides: real("triglycerides"),
-  
-  // Clinical Signs
-  hirsutism: boolean("hirsutism").default(false),
-  acne: boolean("acne").default(false),
-  hairLoss: boolean("hairLoss").default(false),
-  weightGain: boolean("weight_gain").default(false),
+  // Core 13 Parameters for PCOS Prediction
+  age: integer("age").notNull(), // Age (yrs)
+  weight: real("weight").notNull(), // Weight (Kg)
+  height: real("height").notNull(), // Height (Cm)
+  bmi: real("bmi"), // BMI (calculated)
+  cycleRegularity: text("cycle_regularity").notNull(), // Cycle (R/I)
+  cycleLength: integer("cycle_length"), // Cycle length (days)
+  hairGrowth: boolean("hair_growth").default(false), // hair growth (Y/N) - Hirsutism
+  pimples: boolean("pimples").default(false), // Pimples (Y/N)
+  hairLoss: boolean("hair_loss").default(false), // Hair loss (Y/N)
+  weightGain: boolean("weight_gain").default(false), // Weight gain (Y/N)
+  skinDarkening: boolean("skin_darkening").default(false), // Skin darkening (Y/N)
+  marriageStatus: integer("marriage_status"), // Marriage Status (Yrs)
+  fastFood: boolean("fast_food").default(false), // Fast food (Y/N)
   
   // Prediction Results
   hasPcos: boolean("has_pcos"),
@@ -51,6 +35,14 @@ export const insertClinicalAssessmentSchema = createInsertSchema(clinicalAssessm
   hasPcos: true,
   confidence: true,
   createdAt: true,
+}).extend({
+  hairGrowth: z.boolean().default(false),
+  pimples: z.boolean().default(false),
+  hairLoss: z.boolean().default(false),
+  weightGain: z.boolean().default(false),
+  skinDarkening: z.boolean().default(false),
+  fastFood: z.boolean().default(false),
+  marriageStatus: z.number().optional(),
 });
 
 export type InsertClinicalAssessment = z.infer<typeof insertClinicalAssessmentSchema>;

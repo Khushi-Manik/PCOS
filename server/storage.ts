@@ -85,7 +85,7 @@ export class MemStorage implements IStorage {
     const assessment: ClinicalAssessment = {
       ...insertAssessment,
       id,
-      bmi,
+      bmi: parseFloat(bmi.toFixed(2)),
       hasPcos: null,
       confidence: null,
       createdAt: new Date(),

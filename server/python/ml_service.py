@@ -45,31 +45,22 @@ def predict_clinical(data):
             # Use heuristic-based prediction as fallback
             return predict_clinical_heuristic(data, bmi)
 
-        # Extract features in the expected order
+        # Extract features in the expected order (13 parameters)
         import numpy as np
         features = [
             data.get('age', 0),
             data.get('weight', 0),
             data.get('height', 0),
             bmi,
-            data.get('cycleLength', 28),
+            data.get('cycleLength', 28) or 28,
             1 if data.get('cycleRegularity') == 'irregular' else 0,
-            data.get('fsh', 0) or 0,
-            data.get('lh', 0) or 0,
-            data.get('tsh', 0) or 0,
-            data.get('amh', 0) or 0,
-            data.get('prl', 0) or 0,
-            data.get('vitD3', 0) or 0,
-            data.get('fastingBloodSugar', 0) or 0,
-            data.get('hba1c', 0) or 0,
-            data.get('totalCholesterol', 0) or 0,
-            data.get('hdl', 0) or 0,
-            data.get('ldl', 0) or 0,
-            data.get('triglycerides', 0) or 0,
-            1 if data.get('hirsutism') else 0,
-            1 if data.get('acne') else 0,
+            1 if data.get('hairGrowth') else 0,
+            1 if data.get('pimples') else 0,
             1 if data.get('hairLoss') else 0,
             1 if data.get('weightGain') else 0,
+            1 if data.get('skinDarkening') else 0,
+            data.get('marriageStatus', 0) or 0,
+            1 if data.get('fastFood') else 0,
         ]
 
         # Make prediction
@@ -94,25 +85,28 @@ def predict_clinical(data):
 
 def predict_clinical_heuristic(data, bmi):
     """
-    Heuristic-based PCOS prediction when ML model is unavailable
-    Uses clinical criteria for PCOS screening
+    Heuristic-based PCOS prediction using 13 core parameters
+    Based on clinical criteria for PCOS screening
     """
     risk_score = 0
     confidence_factors = []
     
-    # Menstrual irregularity (major criterion)
+    # Menstrual irregularity (major criterion - 30 points)
     if data.get('cycleRegularity') == 'irregular':
         risk_score += 30
         confidence_factors.append(0.25)
-    if data.get('cycleLength', 28) > 35 or data.get('cycleLength', 28) < 21:
+    
+    # Abnormal cycle length (10 points)
+    cycle_length = data.get('cycleLength', 28)
+    if cycle_length and (cycle_length > 35 or cycle_length < 21):
         risk_score += 10
         confidence_factors.append(0.10)
     
     # Hyperandrogenism indicators (major criterion)
     symptom_count = sum([
-        1 if data.get('hirsutism') else 0,
-        1 if data.get('acne') else 0,
-        1 if data.get('hairLoss') else 0
+        1 if data.get('hairGrowth') else 0,  # Hirsutism
+        1 if data.get('pimples') else 0,     # Acne
+        1 if data.get('hairLoss') else 0      # Hair loss
     ])
     if symptom_count >= 2:
         risk_score += 25
@@ -121,48 +115,32 @@ def predict_clinical_heuristic(data, bmi):
         risk_score += 10
         confidence_factors.append(0.10)
     
-    # Hormonal markers
-    lh = data.get('lh', 0)
-    fsh = data.get('fsh', 0)
-    if lh and fsh and lh / fsh > 2:  # LH:FSH ratio > 2 is suggestive of PCOS
-        risk_score += 20
-        confidence_factors.append(0.18)
-    
-    amh = data.get('amh', 0)
-    if amh and amh > 5:  # Elevated AMH
+    # Skin darkening (Acanthosis nigricans - insulin resistance marker)
+    if data.get('skinDarkening'):
         risk_score += 15
         confidence_factors.append(0.15)
     
-    # Metabolic factors
+    # Metabolic factors - BMI
     if bmi >= 30:  # Obesity
-        risk_score += 10
-        confidence_factors.append(0.08)
+        risk_score += 15
+        confidence_factors.append(0.12)
     elif bmi >= 25:  # Overweight
-        risk_score += 5
-        confidence_factors.append(0.04)
+        risk_score += 8
+        confidence_factors.append(0.06)
     
+    # Weight gain
     if data.get('weightGain'):
+        risk_score += 8
+        confidence_factors.append(0.06)
+    
+    # Lifestyle factors
+    if data.get('fastFood'):
         risk_score += 5
         confidence_factors.append(0.04)
     
-    # Metabolic markers
-    fbs = data.get('fastingBloodSugar', 0)
-    if fbs and fbs >= 100:  # Elevated fasting glucose
-        risk_score += 10
-        confidence_factors.append(0.08)
-    
-    hba1c = data.get('hba1c', 0)
-    if hba1c and hba1c >= 5.7:  # Pre-diabetic range
-        risk_score += 10
-        confidence_factors.append(0.08)
-    
-    # Lipid profile
-    hdl = data.get('hdl', 0)
-    triglycerides = data.get('triglycerides', 0)
-    if hdl and hdl < 50:  # Low HDL
-        risk_score += 5
-        confidence_factors.append(0.04)
-    if triglycerides and triglycerides > 150:  # Elevated triglycerides
+    # Marriage status (fertility concerns - indirect indicator)
+    marriage_years = data.get('marriageStatus', 0)
+    if marriage_years and marriage_years > 2:  # Possible fertility issues
         risk_score += 5
         confidence_factors.append(0.04)
     
@@ -184,7 +162,7 @@ def predict_clinical_heuristic(data, bmi):
     return {
         "hasPcos": has_pcos,
         "confidence": confidence,
-        "bmi": bmi
+        "bmi": round(bmi, 2)
     }
 
 def predict_ultrasound(image_base64):
