@@ -277,15 +277,16 @@ export default function ClinicalAssessment() {
                   <FormField
                     control={form.control}
                     name="cycleLength"
-                    render={({ field }) => (
+                    render={({ field: { value, onChange, ...field } }) => (
                       <FormItem>
                         <FormLabel>Cycle Length</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             placeholder="28"
+                            value={value ?? ''}
+                            onChange={onChange}
                             {...field}
-                            value={field.value ?? ''}
                             data-testid="input-cycle-length"
                           />
                         </FormControl>
@@ -470,15 +471,16 @@ export default function ClinicalAssessment() {
                 <FormField
                   control={form.control}
                   name="marriageStatus"
-                  render={({ field }) => (
+                  render={({ field: { value, onChange, ...field } }) => (
                     <FormItem>
                       <FormLabel>Years Since Marriage</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
                           placeholder="0"
+                          value={value ?? ''}
+                          onChange={onChange}
                           {...field}
-                          value={field.value ?? ''}
                           data-testid="input-marriage-status"
                         />
                       </FormControl>
