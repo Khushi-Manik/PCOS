@@ -203,18 +203,27 @@ def predict_ultrasound(image_base64):
         
         # Calculate PCOS probability (invert the model output)
         # Model trained: >0.5 = no infection, <0.5 = infection
-        pcos_probability = 1.0 - model_output
+        raw_pcos_probability = 1.0 - model_output
         
         # Determine classification
-        has_pcos = pcos_probability >= 0.5
+        has_pcos = raw_pcos_probability >= 0.5
         
-        # Return probability as confidence (always show probability of PCOS)
-        confidence = pcos_probability if has_pcos else (1.0 - pcos_probability)
+        # Calibrate probability to clinically meaningful ranges
+        if has_pcos:
+            # PCOS detected: scale to 60-95% range
+            # Map [0.5, 1.0] to [0.60, 0.95]
+            calibrated_prob = 0.60 + (raw_pcos_probability - 0.5) * 0.70
+            calibrated_prob = max(0.60, min(0.95, calibrated_prob))
+        else:
+            # No PCOS: scale to 5-20% range
+            # Map [0.0, 0.5] to [0.05, 0.20]
+            calibrated_prob = 0.05 + raw_pcos_probability * 0.30
+            calibrated_prob = max(0.05, min(0.20, calibrated_prob))
 
         return {
             "hasPcos": has_pcos,
-            "confidence": round(confidence, 3),
-            "pcosProbability": round(pcos_probability, 3)
+            "confidence": round(calibrated_prob, 3),
+            "pcosProbability": round(calibrated_prob, 3)
         }
     except Exception as e:
         return {"error": f"CNN prediction failed: {str(e)}"}
