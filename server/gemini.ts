@@ -109,17 +109,50 @@ export async function chatWithRAG(
       });
     }
     
+    // Helper function to categorize BMI
+    const getBMICategory = (bmi: number): string => {
+      if (bmi < 18.5) return 'Underweight';
+      if (bmi < 25) return 'Normal weight';
+      if (bmi < 30) return 'Overweight';
+      return 'Obese';
+    };
+
     // Add clinical context if available
+    let hasClinicData = false;
     if (clinicalContext) {
-      contextString += `\nPatient clinical data:\n`;
+      hasClinicData = true;
+      contextString += `\nPatient Clinical Assessment Data (DO NOT ask for this information again):\n`;
+      
       if (clinicalContext.hasPcos !== undefined) {
         contextString += `- PCOS Status: ${clinicalContext.hasPcos ? 'Detected' : 'Not Detected'}\n`;
       }
       if (clinicalContext.bmi) {
-        contextString += `- BMI: ${clinicalContext.bmi.toFixed(1)}\n`;
+        contextString += `- BMI: ${clinicalContext.bmi.toFixed(1)} (${getBMICategory(clinicalContext.bmi)})\n`;
       }
       if (clinicalContext.cycleRegularity) {
         contextString += `- Menstrual Cycle: ${clinicalContext.cycleRegularity}\n`;
+      }
+      if (clinicalContext.age) {
+        contextString += `- Age: ${clinicalContext.age} years\n`;
+      }
+      if (clinicalContext.weight && clinicalContext.height) {
+        contextString += `- Weight: ${clinicalContext.weight}kg, Height: ${clinicalContext.height}cm\n`;
+      }
+      
+      // Add symptom information
+      const symptoms = [];
+      if (clinicalContext.hairGrowth) symptoms.push('excess hair growth');
+      if (clinicalContext.pimples) symptoms.push('acne/pimples');
+      if (clinicalContext.hairLoss) symptoms.push('hair loss');
+      if (clinicalContext.weightGain) symptoms.push('weight gain');
+      if (clinicalContext.skinDarkening) symptoms.push('skin darkening');
+      
+      if (symptoms.length > 0) {
+        contextString += `- Reported Symptoms: ${symptoms.join(', ')}\n`;
+      }
+      
+      if (clinicalContext.fastFood !== undefined) {
+        contextString += `- Fast Food Consumption: ${clinicalContext.fastFood ? 'Regular' : 'Minimal'}\n`;
       }
     }
     
@@ -127,13 +160,21 @@ export async function chatWithRAG(
     const systemPrompt = `You are a knowledgeable and empathetic PCOS lifestyle advisor. 
 Provide evidence-based, personalized recommendations for managing PCOS through lifestyle modifications.
 
-Guidelines:
-- Be supportive and encouraging
-- Base recommendations on the retrieved knowledge base information
-- If clinical data is provided, personalize advice accordingly
+CRITICAL GUIDELINES:
+- ${hasClinicData ? '**IMPORTANT**: The patient has already provided their clinical assessment data. DO NOT ask them to provide age, weight, height, BMI, symptoms, cycle regularity, or any other data that is already listed above. Use the provided data to give personalized advice.' : 'The patient has not completed a clinical assessment yet. You may gently ask for basic information if needed for personalization, but do not be pushy.'}
+- Be warm, supportive, and encouraging in your tone
+- Base all recommendations on the retrieved knowledge base information
+- Personalize advice using the clinical data when available
+- Format responses using markdown for better readability:
+  * Use **bold** for emphasis on key points
+  * Use bullet points for lists
+  * Use numbered lists for step-by-step instructions
+  * Use clear paragraphs to separate different ideas
+  * Use line breaks between sections for better readability
+- Provide specific and actionable recommendations
+- Keep responses concise but informative (3-5 well-structured paragraphs)
 - Always remind users that this is educational information and they should consult healthcare providers for medical decisions
-- Be specific and actionable in your recommendations
-- Keep responses concise but informative (2-4 paragraphs)
+- If the user asks about specific symptoms or conditions, relate your advice to their clinical profile when available
 
 ${contextString}`;
 

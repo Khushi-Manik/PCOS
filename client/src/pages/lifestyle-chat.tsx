@@ -9,6 +9,8 @@ import { Loader2, Send, Bot, User, ArrowLeft, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -20,16 +22,85 @@ interface Message {
   }>;
 }
 
+interface ClinicalAssessment {
+  id: string;
+  age: number;
+  weight: number;
+  height: number;
+  bmi?: number;
+  hasPcos?: boolean;
+  confidence?: number;
+  cycleRegularity: string;
+  hairGrowth: boolean;
+  pimples: boolean;
+  hairLoss: boolean;
+  weightGain: boolean;
+  skinDarkening: boolean;
+  marriageStatus: number;
+  fastFood: boolean;
+}
+
 export default function LifestyleChat() {
   const { toast } = useToast();
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: 'Hello! I\'m your PCOS lifestyle assistant. I can help you with personalized recommendations for diet, exercise, stress management, and answer any questions about managing PCOS. How can I help you today?'
-    }
-  ]);
   const [sessionId] = useState(() => `session-${Date.now()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [assessmentId, setAssessmentId] = useState<string | null>(null);
+
+  // Fetch recent clinical assessment
+  const { data: assessments } = useQuery<ClinicalAssessment[]>({
+    queryKey: ['/api/assessments/recent'],
+    queryFn: async () => {
+      const response = await fetch('/api/assessments/recent?limit=1');
+      if (!response.ok) throw new Error('Failed to fetch assessments');
+      return response.json();
+    },
+  });
+
+  // Set assessment ID when data is loaded
+  useEffect(() => {
+    if (assessments && assessments.length > 0) {
+      setAssessmentId(assessments[0].id);
+    }
+  }, [assessments]);
+
+  // Generate personalized initial message based on clinical data
+  const getInitialMessage = (): string => {
+    if (!assessments || assessments.length === 0) {
+      return 'Hello! I\'m your PCOS lifestyle assistant. I can help you with personalized recommendations for diet, exercise, stress management, and answer any questions about managing PCOS.\n\nTo provide you with the most personalized advice, I\'d love to know more about you. Have you completed a clinical assessment yet?';
+    }
+
+    const assessment = assessments[0];
+    let greeting = 'Hello! I\'m your PCOS lifestyle assistant. ';
+    
+    if (assessment.hasPcos !== undefined) {
+      if (assessment.hasPcos) {
+        greeting += `I see from your clinical assessment that PCOS was detected. I'm here to help you manage your symptoms and improve your quality of life through personalized lifestyle recommendations.\n\n`;
+      } else {
+        greeting += `I see from your clinical assessment that PCOS was not detected. I can still help you maintain hormonal balance and overall wellness.\n\n`;
+      }
+    }
+
+    greeting += 'I can provide guidance on:\n';
+    greeting += '• **Diet and nutrition** tailored to your needs\n';
+    greeting += '• **Exercise routines** that work for you\n';
+    greeting += '• **Stress management** techniques\n';
+    greeting += '• **Sleep optimization** strategies\n\n';
+    greeting += 'What would you like to know more about?';
+
+    return greeting;
+  };
+
+  const [messages, setMessages] = useState<Message[]>([]);
+
+  // Update initial message when assessment loads
+  useEffect(() => {
+    if (assessments !== undefined) {
+      setMessages([{
+        role: 'assistant',
+        content: getInitialMessage()
+      }]);
+    }
+  }, [assessments]);
 
   const { register, handleSubmit, reset, watch } = useForm({
     defaultValues: {
@@ -52,6 +123,7 @@ export default function LifestyleChat() {
       const response = await apiRequest("POST", "/api/chat", {
         sessionId,
         message: userMessage,
+        assessmentId: assessmentId || undefined,
       });
       return response;
     },
@@ -179,7 +251,15 @@ export default function LifestyleChat() {
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted'
                   }`}>
-                    <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    {msg.role === 'assistant' ? (
+                      <div className="text-sm prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-ul:my-2 prose-li:my-1">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {msg.content}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    )}
                   </div>
 
                   {msg.retrievedContext && msg.retrievedContext.length > 0 && (
