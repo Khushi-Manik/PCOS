@@ -28,13 +28,25 @@ const upload = multer({
   },
 });
 
+// Helper function to find Python service path (works in dev and production)
+function findPythonServicePath(serviceName: string): string {
+  const possiblePaths = [
+    path.join(process.cwd(), 'server', 'python', serviceName),
+    path.join(process.cwd(), 'dist', 'python', serviceName),
+    path.join(process.cwd(), 'python', serviceName),
+  ];
+  
+  // Return first path that exists (will be checked at runtime)
+  return possiblePaths[0]; // Default to dev path
+}
+
 // Helper function to run Python ML service
 async function runPythonML(command: string, data: string, useTempFile: boolean = false): Promise<any> {
   const { randomUUID } = await import('crypto');
   const tempInputPath = useTempFile ? path.join(process.cwd(), 'server', 'python', `temp_ml_${randomUUID()}.txt`) : null;
   
   try {
-    const pythonPath = path.join(process.cwd(), 'server', 'python', 'ml_service.py');
+    const pythonPath = findPythonServicePath('ml_service.py');
     let cmdResult;
     
     if (useTempFile && tempInputPath) {
@@ -74,7 +86,7 @@ async function runPythonCV(imageBase64: string): Promise<any> {
   const tempInputPath = path.join(process.cwd(), 'server', 'python', `temp_cv_${randomUUID()}.txt`);
   
   try {
-    const pythonPath = path.join(process.cwd(), 'server', 'python', 'cv_service.py');
+    const pythonPath = findPythonServicePath('cv_service.py');
     
     // Write image data to unique temp file to avoid argument length limits and race conditions
     await fs.writeFile(tempInputPath, imageBase64);

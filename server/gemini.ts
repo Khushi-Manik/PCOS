@@ -6,7 +6,11 @@ import { GoogleGenAI } from "@google/genai";
 //   - do not change this unless explicitly requested by the user
 
 // This API key is from Gemini Developer API Key, not vertex AI API Key
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const apiKey = process.env.GEMINI_API_KEY || "";
+if (!apiKey && (process.env.NODE_ENV === 'production' || process.env.REPLIT_DEPLOYMENT === '1')) {
+  console.warn('WARNING: GEMINI_API_KEY not configured. Chatbot will return error messages.');
+}
+const ai = new GoogleGenAI({ apiKey });
 
 // PCOS Knowledge Base for RAG
 const pcosKnowledgeBase = [
@@ -118,6 +122,14 @@ export async function chatWithRAG(
   }>;
 }> {
   try {
+    // Check if API key is available
+    if (!apiKey) {
+      return {
+        message: "I apologize, but the chatbot is currently unavailable due to missing API configuration. Please ensure GEMINI_API_KEY is set in the deployment secrets.",
+        retrievedContext: []
+      };
+    }
+
     // Retrieve relevant context from knowledge base
     const relevantContext = retrieveRelevantContext(userMessage, 3);
     
