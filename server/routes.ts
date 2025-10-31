@@ -1,15 +1,291 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { z } from "zod";
+import { insertClinicalAssessmentSchema, insertUltrasoundAnalysisSchema } from "@shared/schema";
+import { chatWithRAG } from "./gemini";
+import { exec } from "child_process";
+import { promisify } from "util";
+import multer from "multer";
+import path from "path";
+import fs from "fs/promises";
+
+const execAsync = promisify(exec);
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/tiff'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only image files are allowed.'));
+    }
+  },
+});
+
+// Helper function to run Python ML service
+async function runPythonML(command: string, data: string, useTempFile: boolean = false): Promise<any> {
+  const { randomUUID } = await import('crypto');
+  const tempInputPath = useTempFile ? path.join(process.cwd(), 'server', 'python', `temp_ml_${randomUUID()}.txt`) : null;
+  
+  try {
+    const pythonPath = path.join(process.cwd(), 'server', 'python', 'ml_service.py');
+    let cmdResult;
+    
+    if (useTempFile && tempInputPath) {
+      // Write data to temp file for large payloads (e.g., ultrasound images)
+      await fs.writeFile(tempInputPath, data);
+      cmdResult = await execAsync(`python3 "${pythonPath}" ${command} "${tempInputPath}"`);
+    } else {
+      // Use command-line argument for small payloads (e.g., clinical JSON)
+      cmdResult = await execAsync(`python3 "${pythonPath}" ${command} '${data}'`);
+    }
+    
+    const { stdout, stderr } = cmdResult;
+    
+    if (stderr) {
+      console.error('Python stderr:', stderr);
+    }
+    
+    return JSON.parse(stdout);
+  } catch (error: any) {
+    console.error('Python ML error:', error);
+    throw new Error(`ML prediction failed: ${error.message}`);
+  } finally {
+    // Clean up temp file if it was used
+    if (useTempFile && tempInputPath) {
+      try {
+        await fs.unlink(tempInputPath);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+    }
+  }
+}
+
+// Helper function to run Python CV service
+async function runPythonCV(imageBase64: string): Promise<any> {
+  const { randomUUID } = await import('crypto');
+  const tempInputPath = path.join(process.cwd(), 'server', 'python', `temp_cv_${randomUUID()}.txt`);
+  
+  try {
+    const pythonPath = path.join(process.cwd(), 'server', 'python', 'cv_service.py');
+    
+    // Write image data to unique temp file to avoid argument length limits and race conditions
+    await fs.writeFile(tempInputPath, imageBase64);
+    
+    const { stdout, stderr } = await execAsync(`python3 "${pythonPath}" "${tempInputPath}"`);
+    
+    if (stderr) {
+      console.error('Python stderr:', stderr);
+    }
+    
+    return JSON.parse(stdout);
+  } catch (error: any) {
+    console.error('Python CV error:', error);
+    throw new Error(`CV processing failed: ${error.message}`);
+  } finally {
+    // Clean up temp file in finally block to ensure cleanup
+    try {
+      await fs.unlink(tempInputPath);
+    } catch (e) {
+      // Ignore cleanup errors
+    }
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // Clinical Assessment Prediction Endpoint
+  app.post("/api/clinical/predict", async (req, res) => {
+    try {
+      // Validate request body
+      const validatedData = insertClinicalAssessmentSchema.parse(req.body);
+      
+      // Calculate BMI
+      const bmi = validatedData.weight / Math.pow(validatedData.height / 100, 2);
+      
+      // Create assessment record
+      let assessment = await storage.createClinicalAssessment(validatedData);
+      
+      // Run ML prediction
+      try {
+        const dataString = JSON.stringify({
+          ...validatedData,
+          bmi
+        });
+        
+        const prediction = await runPythonML('predict_clinical', dataString);
+        
+        if (prediction.error) {
+          throw new Error(prediction.error);
+        }
+        
+        // Update assessment with prediction results
+        const updated = await storage.updateClinicalAssessment(assessment.id, {
+          hasPcos: prediction.hasPcos,
+          confidence: prediction.confidence,
+          bmi: prediction.bmi
+        });
+        
+        assessment = updated || assessment;
+      } catch (error: any) {
+        console.error('ML prediction error:', error);
+        // Update with calculated BMI even if ML fails
+        const updated = await storage.updateClinicalAssessment(assessment.id, {
+          bmi
+        });
+        assessment = updated || assessment;
+      }
+      
+      res.json(assessment);
+    } catch (error: any) {
+      console.error('Clinical prediction error:', error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: error.message || "Failed to process clinical assessment" });
+      }
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Ultrasound Analysis Endpoint
+  app.post("/api/ultrasound/analyze", upload.single('ultrasound'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No ultrasound image provided" });
+      }
+      
+      // Convert image to base64
+      const imageBase64 = req.file.buffer.toString('base64');
+      const imageDataUrl = `data:${req.file.mimetype};base64,${imageBase64}`;
+      
+      // Store image (in memory for now)
+      const imagePath = `/uploads/ultrasound_${Date.now()}.${req.file.mimetype.split('/')[1]}`;
+      
+      // Create ultrasound analysis record
+      let analysis = await storage.createUltrasoundAnalysis({
+        assessmentId: req.body.assessmentId || null,
+        originalImagePath: imagePath,
+      });
+      
+      // Run CNN prediction using temp file for large image data
+      let cnnResult: any = { hasPcos: null, confidence: null };
+      try {
+        cnnResult = await runPythonML('predict_ultrasound', imageDataUrl, true);
+        if (cnnResult.error) {
+          console.error('CNN prediction error:', cnnResult.error);
+        }
+      } catch (error: any) {
+        console.error('CNN prediction failed:', error);
+      }
+      
+      // Run CV follicle detection
+      let cvResult: any = { follicleCount: 0, follicles: [], processedImage: null };
+      try {
+        cvResult = await runPythonCV(imageDataUrl);
+        if (cvResult.error) {
+          console.error('CV processing error:', cvResult.error);
+        }
+      } catch (error: any) {
+        console.error('CV processing failed:', error);
+      }
+      
+      // Update analysis with results
+      const updatedAnalysis = await storage.updateUltrasoundAnalysis(analysis.id, {
+        hasPcos: cnnResult.hasPcos,
+        confidence: cnnResult.confidence,
+        follicleCount: cvResult.follicleCount || 0,
+        follicles: cvResult.follicles || [],
+        processedImagePath: cvResult.processedImage || null,
+      });
+      
+      res.json(updatedAnalysis);
+    } catch (error: any) {
+      console.error('Ultrasound analysis error:', error);
+      res.status(500).json({ message: error.message || "Failed to analyze ultrasound image" });
+    }
+  });
+
+  // Chat Endpoint with RAG
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const { sessionId, message, assessmentId } = req.body;
+      
+      if (!sessionId || !message) {
+        return res.status(400).json({ message: "Session ID and message are required" });
+      }
+      
+      // Store user message
+      await storage.createChatMessage({
+        sessionId,
+        assessmentId: assessmentId || null,
+        role: 'user',
+        content: message,
+        retrievedContext: null,
+      });
+      
+      // Get clinical context if available
+      let clinicalContext = null;
+      if (assessmentId) {
+        const assessment = await storage.getClinicalAssessment(assessmentId);
+        if (assessment) {
+          clinicalContext = {
+            hasPcos: assessment.hasPcos,
+            bmi: assessment.bmi,
+            cycleRegularity: assessment.cycleRegularity,
+          };
+        }
+      }
+      
+      // Generate response using Gemini with RAG
+      const response = await chatWithRAG(message, clinicalContext);
+      
+      // Store assistant message
+      await storage.createChatMessage({
+        sessionId,
+        assessmentId: assessmentId || null,
+        role: 'assistant',
+        content: response.message,
+        retrievedContext: response.retrievedContext,
+      });
+      
+      res.json(response);
+    } catch (error: any) {
+      console.error('Chat error:', error);
+      res.status(500).json({ message: error.message || "Failed to generate chat response" });
+    }
+  });
+
+  // Get recent assessments
+  app.get("/api/assessments/recent", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const assessments = await storage.getRecentAssessments(limit);
+      res.json(assessments);
+    } catch (error: any) {
+      console.error('Get assessments error:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch assessments" });
+    }
+  });
+
+  // Get chat messages
+  app.get("/api/chat/messages/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const messages = await storage.getChatMessages(sessionId);
+      res.json(messages);
+    } catch (error: any) {
+      console.error('Get chat messages error:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch chat messages" });
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }
