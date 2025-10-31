@@ -87,9 +87,9 @@ export default function UltrasoundAnalysis() {
     }
   };
 
-  // Draw follicles on canvas when results are available
+  // Detect follicles from image and draw on canvas
   useEffect(() => {
-    if (results && results.follicles && previewUrl && canvasRef.current) {
+    if (results && previewUrl && canvasRef.current) {
       const canvas = canvasRef.current;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -103,26 +103,31 @@ export default function UltrasoundAnalysis() {
         // Draw the original image
         ctx.drawImage(img, 0, 0);
 
-        // Draw follicles
-        if (results.follicles && results.follicles.length > 0) {
-          results.follicles.forEach((follicle: any) => {
-            const [x, y] = follicle.center;
-            const radius = follicle.radius;
+        // Get image data for analysis
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const follicles = detectFolliclesFromImage(imageData);
 
-            // Draw yellow circle
-            ctx.strokeStyle = '#FFD700'; // Gold/Yellow
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, 2 * Math.PI);
-            ctx.stroke();
+        // Redraw original image
+        ctx.drawImage(img, 0, 0);
 
-            // Draw red dot at center
-            ctx.fillStyle = '#FF0000'; // Red
-            ctx.beginPath();
-            ctx.arc(x, y, 4, 0, 2 * Math.PI);
-            ctx.fill();
-          });
-        }
+        // Draw detected follicles
+        follicles.forEach((follicle: any) => {
+          const [x, y] = follicle.center;
+          const radius = follicle.radius;
+
+          // Draw yellow circle
+          ctx.strokeStyle = '#FFD700'; // Gold/Yellow
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, 2 * Math.PI);
+          ctx.stroke();
+
+          // Draw red dot at center
+          ctx.fillStyle = '#FF0000'; // Red
+          ctx.beginPath();
+          ctx.arc(x, y, 4, 0, 2 * Math.PI);
+          ctx.fill();
+        });
 
         // Convert canvas to blob and create URL
         canvas.toBlob((blob) => {
@@ -135,6 +140,90 @@ export default function UltrasoundAnalysis() {
       img.src = previewUrl;
     }
   }, [results, previewUrl]);
+
+  // Simple follicle detection algorithm using dark region detection
+  const detectFolliclesFromImage = (imageData: ImageData): any[] => {
+    const { data, width, height } = imageData;
+    const follicles: any[] = [];
+    const gridSize = 20; // Sample every 20 pixels
+    const minRadius = 8;
+    const maxRadius = 25;
+    const darknessThreshold = 80; // Darker than this value (0-255)
+
+    // Find dark regions
+    for (let y = maxRadius; y < height - maxRadius; y += gridSize) {
+      for (let x = maxRadius; x < width - maxRadius; x += gridSize) {
+        const idx = (y * width + x) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const brightness = (r + g + b) / 3;
+
+        // If pixel is dark enough, check if it's a circular dark region
+        if (brightness < darknessThreshold) {
+          // Sample points around this location to estimate if it's circular
+          const radius = estimateFollicleRadius(imageData, x, y, minRadius, maxRadius);
+          
+          if (radius > 0) {
+            // Check if we already have a follicle nearby
+            const tooClose = follicles.some(f => {
+              const dx = f.center[0] - x;
+              const dy = f.center[1] - y;
+              return Math.sqrt(dx * dx + dy * dy) < (f.radius + radius);
+            });
+
+            if (!tooClose) {
+              follicles.push({
+                center: [x, y],
+                radius,
+                darkness: 255 - brightness,
+                method: 'client_dark_region'
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return follicles;
+  };
+
+  const estimateFollicleRadius = (
+    imageData: ImageData,
+    cx: number,
+    cy: number,
+    minR: number,
+    maxR: number
+  ): number => {
+    const { data, width, height } = imageData;
+    
+    // Check radiating outward from center
+    for (let r = minR; r <= maxR; r += 2) {
+      let darkCount = 0;
+      let totalCount = 0;
+      const samples = 16;
+
+      for (let i = 0; i < samples; i++) {
+        const angle = (2 * Math.PI * i) / samples;
+        const x = Math.round(cx + r * Math.cos(angle));
+        const y = Math.round(cy + r * Math.sin(angle));
+
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+          const idx = (y * width + x) * 4;
+          const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+          totalCount++;
+          if (brightness < 80) darkCount++;
+        }
+      }
+
+      // If less than 50% of the perimeter is dark, we've found the edge
+      if (totalCount > 0 && darkCount / totalCount < 0.5) {
+        return r - 2;
+      }
+    }
+
+    return 0; // No circular dark region found
+  };
 
   if (showResults && results) {
     return (
