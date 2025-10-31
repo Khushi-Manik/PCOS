@@ -107,7 +107,8 @@ function retrieveRelevantContext(query: string, topK: number = 3): Array<{
 
 export async function chatWithRAG(
   userMessage: string,
-  clinicalContext?: any
+  clinicalContext?: any,
+  conversationHistory?: Array<{ role: string; content: string }>
 ): Promise<{
   message: string;
   retrievedContext: Array<{
@@ -186,6 +187,14 @@ YOUR CONVERSATION STYLE:
 - Build rapport by acknowledging their responses before moving forward
 - Make the conversation feel personal and caring, not clinical or robotic
 
+⚠️ CRITICAL RULE - NEVER REPEAT QUESTIONS:
+- ALWAYS check the PREVIOUS CONVERSATION section below before asking ANY question
+- If the user has already answered a question, NEVER ask it again
+- If you asked about diabetes in a previous message, DO NOT ask about it again
+- If you asked about blood pressure in a previous message, DO NOT ask about it again
+- Instead of repeating questions, acknowledge their previous answers and move to the NEXT topic
+- Build on what you already know rather than re-asking
+
 INFORMATION GATHERING STRATEGY:
 ${hasClinicData ? `
 ✓ ALREADY KNOWN (DO NOT ask again):
@@ -232,14 +241,19 @@ ${contextString}
 
 Remember: Be human, be warm, ask questions ONE AT A TIME, and make this feel like a caring conversation, not an interrogation.`;
 
-    const userPrompt = userMessage;
+    // Build conversation history for Gemini with context awareness
+    const conversationContext = conversationHistory && conversationHistory.length > 0
+      ? `\n\nPREVIOUS CONVERSATION (use this to avoid repeating questions):\n${conversationHistory.map(msg => 
+          `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`
+        ).join('\n')}\n\nCurrent User Message: ${userMessage}`
+      : userMessage;
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       config: {
         systemInstruction: systemPrompt,
       },
-      contents: userPrompt,
+      contents: conversationContext,
     });
 
     const messageText = response.text || "I apologize, but I'm having trouble generating a response. Please try again.";

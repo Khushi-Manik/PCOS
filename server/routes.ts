@@ -307,6 +307,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Session ID and message are required" });
       }
       
+      // Get conversation history BEFORE storing new message
+      const conversationHistory = await storage.getChatMessages(sessionId);
+      
       // Store user message
       await storage.createChatMessage({
         sessionId,
@@ -325,12 +328,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             hasPcos: assessment.hasPcos,
             bmi: assessment.bmi,
             cycleRegularity: assessment.cycleRegularity,
+            age: assessment.age,
+            weight: assessment.weight,
+            height: assessment.height,
+            hairGrowth: assessment.hairGrowth,
+            pimples: assessment.pimples,
+            hairLoss: assessment.hairLoss,
+            weightGain: assessment.weightGain,
+            skinDarkening: assessment.skinDarkening,
+            fastFood: assessment.fastFood,
           };
         }
       }
       
-      // Generate response using Gemini with RAG
-      const response = await chatWithRAG(message, clinicalContext);
+      // Generate response using Gemini with RAG and conversation history
+      const response = await chatWithRAG(message, clinicalContext, conversationHistory);
       
       // Store assistant message
       await storage.createChatMessage({
