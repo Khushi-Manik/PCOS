@@ -1,0 +1,113 @@
+(base) PS D:\PCOSInsightAI\PCOSInsightAI> pip install tensorflow numpy opencv-python pillow joblib
+Requirement already satisfied: tensorflow in c:\users\lenovo\anaconda3\lib\site-packages (2.15.0)
+Requirement already satisfied: numpy in c:\users\lenovo\anaconda3\lib\site-packages (1.26.4)
+Collecting opencv-python
+  Downloading opencv_python-4.12.0.88-cp37-abi3-win_amd64.whl.metadata (19 kB)
+Requirement already satisfied: pillow in c:\users\lenovo\anaconda3\lib\site-packages (12.0.0)
+Requirement already satisfied: joblib in c:\users\lenovo\anaconda3\lib\site-packages (1.2.0)
+Requirement already satisfied: tensorflow-intel==2.15.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow) (2.15.0)
+Requirement already satisfied: absl-py>=1.0.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (2.3.1)
+Requirement already satisfied: astunparse>=1.6.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (1.6.3)
+Requirement already satisfied: flatbuffers>=23.5.26 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (25.9.23)
+Requirement already satisfied: gast!=0.5.0,!=0.5.1,!=0.5.2,>=0.2.1 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (0.6.0)
+Requirement already satisfied: google-pasta>=0.1.1 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (0.2.0)
+Requirement already satisfied: h5py>=2.9.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (3.9.0)
+Requirement already satisfied: libclang>=13.0.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (18.1.1)
+Requirement already satisfied: ml-dtypes~=0.2.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (0.2.0)
+Requirement already satisfied: opt-einsum>=2.3.2 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (3.4.0)
+Requirement already satisfied: packaging in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (23.1)
+Requirement already satisfied: protobuf!=4.21.0,!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<5.0.0dev,>=3.20.3 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (3.20.3)
+Requirement already satisfied: setuptools in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (68.2.2)
+Requirement already satisfied: six>=1.12.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (1.16.0)
+Requirement already satisfied: termcolor>=1.1.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (3.2.0)
+Requirement already satisfied: typing-extensions>=3.6.6 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (4.15.0)
+Requirement already satisfied: wrapt<1.15,>=1.11.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (1.14.1)
+Requirement already satisfied: tensorflow-io-gcs-filesystem>=0.23.1 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (0.31.0)
+Requirement already satisfied: grpcio<2.0,>=1.24.3 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (1.76.0)
+Requirement already satisfied: tensorboard<2.16,>=2.15 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (2.15.2)
+Requirement already satisfied: tensorflow-estimator<2.16,>=2.15.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (2.15.0)
+Requirement already satisfied: keras<2.16,>=2.15.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorflow-intel==2.15.0->tensorflow) (2.15.0)
+INFO: pip is looking at multiple versions of opencv-python to determine which version is compatible with other requirements. This could take a while.
+  Downloading opencv_python-4.11.0.86-cp37-abi3-win_amd64.whl.metadata (20 kB)
+Requirement already satisfied: wheel<1.0,>=0.23.0 in c:\users\lenovo\anaconda3\lib\site-packages (from astunparse>=1.6.0->tensorflow-intel==2.15.0->tensorflow) (0.41.2)
+Requirement already satisfied: google-auth<3,>=1.6.3 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.42.1)       
+Requirement already satisfied: google-auth-oauthlib<2,>=0.5 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (1.2.2) 
+Requirement already satisfied: markdown>=2.6.8 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (3.4.1)
+Requirement already satisfied: requests<3,>=2.21.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.31.0)
+Requirement already satisfied: tensorboard-data-server<0.8.0,>=0.7.0 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (0.7.2)
+Requirement already satisfied: werkzeug>=1.0.1 in c:\users\lenovo\anaconda3\lib\site-packages (from tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (3.1.3)
+Requirement already satisfied: cachetools<7.0,>=2.0.0 in c:\users\lenovo\anaconda3\lib\site-packages (from google-auth<3,>=1.6.3->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (4.2.2)
+Requirement already satisfied: pyasn1-modules>=0.2.1 in c:\users\lenovo\anaconda3\lib\site-packages (from google-auth<3,>=1.6.3->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (0.2.8)
+Requirement already satisfied: rsa<5,>=3.1.4 in c:\users\lenovo\anaconda3\lib\site-packages (from google-auth<3,>=1.6.3->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (4.9.1)
+Requirement already satisfied: requests-oauthlib>=0.7.0 in c:\users\lenovo\anaconda3\lib\site-packages (from google-auth-oauthlib<2,>=0.5->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.0.0)
+Requirement already satisfied: charset-normalizer<4,>=2 in c:\users\lenovo\anaconda3\lib\site-packages (from requests<3,>=2.21.0->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.0.4)
+Requirement already satisfied: idna<4,>=2.5 in c:\users\lenovo\anaconda3\lib\site-packages (from requests<3,>=2.21.0->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (3.4)
+Requirement already satisfied: urllib3<3,>=1.21.1 in c:\users\lenovo\anaconda3\lib\site-packages (from requests<3,>=2.21.0->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.0.7)
+Requirement already satisfied: certifi>=2017.4.17 in c:\users\lenovo\anaconda3\lib\site-packages (from requests<3,>=2.21.0->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2024.2.2)
+Requirement already satisfied: MarkupSafe>=2.1.1 in c:\users\lenovo\anaconda3\lib\site-packages (from werkzeug>=1.0.1->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (2.1.3)
+Requirement already satisfied: pyasn1<0.5.0,>=0.4.6 in c:\users\lenovo\anaconda3\lib\site-packages (from pyasn1-modules>=0.2.1->google-auth<3,>=1.6.3->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (0.4.8)
+Requirement already satisfied: oauthlib>=3.0.0 in c:\users\lenovo\anaconda3\lib\site-packages (from requests-oauthlib>=0.7.0->google-auth-oauthlib<2,>=0.5->tensorboard<2.16,>=2.15->tensorflow-intel==2.15.0->tensorflow) (3.3.1)
+Downloading opencv_python-4.11.0.86-cp37-abi3-win_amd64.whl (39.5 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 39.5/39.5 MB 798.8 kB/s eta 0:00:00
+Installing collected packages: opencv-python
+Successfully installed opencv-python-4.11.0.86
+Traceback (most recent call last):
+  File "C:\Users\Lenovo\anaconda3\Scripts\pip-script.py", line 10, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\cli\main.py", line 79, in main
+    return command.main(cmd_args)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\cli\base_command.py", line 101, in main
+    return self._main(args)
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\cli\base_command.py", line 236, in _main
+    self.handle_pip_version_check(options)
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\cli\req_command.py", line 177, in handle_pip_version_check
+    session = self._build_session(
+              ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\cli\req_command.py", line 122, in _build_session
+    session = PipSession(
+              ^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\network\session.py", line 342, in __init__
+    self.headers["User-Agent"] = user_agent()
+                                 ^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\network\session.py", line 175, in user_agent
+    setuptools_dist = get_default_environment().get_distribution("setuptools")
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_envs.py", line 189, in get_distribution
+    return next(matches, None)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_envs.py", line 184, in <genexpr>
+    matches = (
+              ^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\base.py", line 626, in iter_all_distributions
+    for dist in self._iter_distributions():
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_envs.py", line 176, in _iter_distributions
+    yield from finder.find(location)
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_envs.py", line 79, in find
+    for dist, info_location in self._find_impl(location):
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_envs.py", line 64, in _find_impl
+    raw_name = get_dist_name(dist)
+               ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\site-packages\pip\_internal\metadata\importlib\_compat.py", line 52, in get_dist_name
+    name = cast(Any, dist).name
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\importlib\metadata\__init__.py", line 622, in name
+    return self.metadata['Name']
+           ^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\importlib\metadata\__init__.py", line 611, in metadata
+    or self.read_text('PKG-INFO')
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\importlib\metadata\__init__.py", line 938, in read_text
+    return self._path.joinpath(filename).read_text(encoding='utf-8')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\pathlib.py", line 1058, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Lenovo\anaconda3\Lib\pathlib.py", line 1044, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen codecs>", line 309, in __init__
+KeyboardInterrupt
+(base) PS D:\PCOSInsightAI\PCOSInsightAI> 
