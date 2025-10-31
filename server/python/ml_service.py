@@ -79,7 +79,8 @@ def predict_clinical(data):
         return {
             "hasPcos": bool(prediction == 1),
             "confidence": confidence,
-            "bmi": bmi
+            "bmi": round(bmi, 2),
+            "cycleRegularity": data.get('cycleRegularity', 'unknown')
         }
     except Exception as e:
         # Fallback to heuristic-based prediction
@@ -164,7 +165,8 @@ def predict_clinical_heuristic(data, bmi):
     return {
         "hasPcos": has_pcos,
         "confidence": confidence,
-        "bmi": round(bmi, 2)
+        "bmi": round(bmi, 2),
+        "cycleRegularity": data.get('cycleRegularity', 'unknown')
     }
 
 def predict_ultrasound(image_base64):

@@ -174,15 +174,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const updated = await storage.updateClinicalAssessment(assessment.id, {
           hasPcos: prediction.hasPcos,
           confidence: prediction.confidence,
-          bmi: prediction.bmi
+          bmi: prediction.bmi || bmi,
+          cycleRegularity: validatedData.cycleRegularity
         });
         
         assessment = updated || assessment;
       } catch (error: any) {
         console.error('ML prediction error:', error);
-        // Update with calculated BMI even if ML fails
+        // Update with calculated BMI and cycle regularity even if ML fails
         const updated = await storage.updateClinicalAssessment(assessment.id, {
-          bmi
+          bmi,
+          cycleRegularity: validatedData.cycleRegularity
         });
         assessment = updated || assessment;
       }
