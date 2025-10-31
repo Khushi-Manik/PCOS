@@ -172,9 +172,11 @@ def predict_clinical_heuristic(data, bmi):
 def predict_ultrasound(image_base64):
     """
     Predict PCOS from ultrasound image using CNN
+    Matches the Flask implementation for correct predictions
     """
     try:
         import numpy as np
+        from tensorflow.keras.preprocessing import image as keras_image
         from PIL import Image
         
         model = load_cnn_model()
@@ -183,19 +185,23 @@ def predict_ultrasound(image_base64):
 
         # Decode base64 image
         image_data = base64.b64decode(image_base64.split(',')[1] if ',' in image_base64 else image_base64)
-        image = Image.open(BytesIO(image_data))
+        img = Image.open(BytesIO(image_data))
         
-        # Preprocess image for CNN (resize to expected input size)
-        # Adjust these dimensions based on your CNN model's input requirements
-        image = image.convert('RGB')
-        image = image.resize((224, 224))  # Common CNN input size
-        img_array = np.array(image) / 255.0
-        img_array = np.expand_dims(img_array, axis=0)
+        # Preprocess image for CNN - matching Flask implementation
+        # Resize to 128x128 as per the trained model's input size
+        img = img.convert('RGB')
+        img = img.resize((128, 128))
+        
+        # Convert to array using Keras preprocessing (same as Flask)
+        img_array = keras_image.img_to_array(img)
+        img_array = np.expand_dims(img_array, axis=0) / 255.0
 
         # Make prediction
         prediction = model.predict(img_array)
-        has_pcos = bool(prediction[0][0] > 0.5)
-        confidence = float(prediction[0][0] if has_pcos else 1 - prediction[0][0])
+        
+        # Prediction logic: > 0.5 means no infection/no PCOS, < 0.5 means infection/PCOS
+        has_pcos = bool(prediction[0][0] < 0.5)
+        confidence = float(1 - prediction[0][0] if has_pcos else prediction[0][0])
 
         return {
             "hasPcos": has_pcos,
