@@ -1,0 +1,82 @@
+(base) PS D:\PCOSInsightAI\PCOSInsightAI>
+(base) PS D:\PCOSInsightAI\PCOSInsightAI> # In PowerShell, run:
+>> dir D:\PCOSInsightAI
+
+
+    Directory: D:\PCOSInsightAI
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        01-11-2025     01:39                PCOSInsightAI
+
+
+(base) PS D:\PCOSInsightAI\PCOSInsightAI> npm install
+npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.is
+npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.is
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+
+added 608 packages in 7m
+
+153 packages are looking for funding
+  run `npm fund` for details
+(base) PS D:\PCOSInsightAI\PCOSInsightAI> npm fund
+pcos-management-system@1.0.0
+├── https://github.com/sponsors/tannerlinsley
+│   └── @tanstack/react-query@5.60.5, @tanstack/query-core@5.60.5
+├── https://polar.sh/cva
+│   └── class-variance-authority@0.7.1
+├── https://github.com/sponsors/kossnocorp
+│   └── date-fns@3.6.0
+├─┬ https://opencollective.com/express
+│ │ └── express@4.21.2
+│ ├── https://github.com/sponsors/sindresorhus
+│ │   └── merge-descriptors@1.0.3, is-plain-obj@4.1.0, escape-string-regexp@5.0.0, string-width@5.1.2, @alloc/quick-lru@5.2.0, binary-extensions@2.3.0
+│ └── https://github.com/sponsors/ljharb
+│     └── qs@6.13.0, side-channel@1.0.6, call-bind@1.0.7, function-bind@1.1.2, define-data-property@1.1.4, gopd@1.0.1, has-property-descriptors@1.0.2, get-intrinsic@1.2.4, has-proto@1.0.3, has-symbols@1.0.3, object-inspect@1.13.2, minimist@1.2.8, resolve@1.22.8, is-core-module@2.15.1, supports-preserve-symlinks-flag@1.0.0
+├── https://github.com/sponsors/jaredhanson
+│   └── passport@0.7.0
+├── https://github.com/sponsors/gpbl
+│   └── react-day-picker@8.10.1
+├── https://opencollective.com/react-hook-form
+│   └── react-hook-form@7.55.0
+├─┬ https://opencollective.com/unified
+│ │ └── react-markdown@10.1.0, hast-util-to-jsx-runtime@2.3.6, estree-util-is-identifier-name@3.0.0, hast-util-whitespace@3.0.0, mdast-util-mdx-expression@2.0.1, mdast-util-from-markdown@2.0.2, mdast-util-to-string@4.0.0, unist-util-stringify-position@4.0.0, mdast-util-to-markdown@2.1.2, mdast-util-phrasing@4.1.0, unist-util-is@6.0.1, mdast-util-mdx-jsx@3.2.0, mdast-util-mdxjs-esm@2.0.1, unist-util-position@5.0.0, vfile-message@4.0.3, html-url-attributes@3.0.1, mdast-util-to-hast@13.2.0, remark-parse@11.0.0, remark-rehype@11.1.2, unified@11.0.5, unist-util-visit@5.0.0, unist-util-visit-parents@6.0.2, vfile@6.0.3, remark-gfm@4.0.1, mdast-util-gfm@3.1.0, mdast-util-gfm-autolink-literal@2.0.1, mdast-util-find-and-replace@3.0.2, mdast-util-gfm-footnote@2.1.0, mdast-util-gfm-strikethrough@2.0.0, mdast-util-gfm-table@2.0.0, mdast-util-gfm-task-list-item@2.0.0, micromark-extension-gfm@3.0.0, micromark-extension-gfm-autolink-literal@2.1.0, micromark-extension-gfm-footnote@2.1.0, micromark-extension-gfm-strikethrough@2.1.0, micromark-extension-gfm-table@2.1.1, micromark-extension-gfm-tagfilter@2.0.0, micromark-extension-gfm-task-list-item@2.1.0, remark-stringify@11.0.0
+│ └── https://github.com/sponsors/wooorm
+│     └── devlop@1.1.0, comma-separated-tokens@2.0.3, decode-named-character-reference@1.2.0, character-entities@2.0.2, longest-streak@3.1.0, zwitch@2.0.4, ccount@2.0.1, parse-entities@4.0.2, character-entities-legacy@3.0.0, character-reference-invalid@2.0.1, is-alphanumerical@2.0.1, is-alphabetical@2.0.1, is-decimal@2.0.1, is-hexadecimal@2.0.1, stringify-entities@4.0.4, character-entities-html4@2.1.0, property-information@7.1.0, space-separated-tokens@2.0.2, trim-lines@3.0.1, bail@2.0.2, trough@2.2.0, markdown-table@3.0.4
+├── https://github.com/sponsors/dcastil
+│   └── tailwind-merge@2.6.0
+├── https://github.com/sponsors/Wombosvideo
+│   └── tw-animate-css@1.2.5
+├── https://github.com/sponsors/colinhacks
+│   └── zod@3.24.2
+├─┬ https://opencollective.com/postcss/
+│ │ └── autoprefixer@10.4.20, postcss@8.4.47, postcss-js@4.0.1, postcss-load-config@4.0.2, postcss-nested@6.2.0
+│ └── https://github.com/sponsors/rawify
+│     └── fraction.js@4.3.7
+├── https://github.com/vitejs/vite?sponsor=1
+│   └── vite@5.4.20
+├── https://github.com/sponsors/feross
+│   └── base64-js@1.5.1, safe-buffer@5.2.1, run-parallel@1.2.0, queue-microtask@1.2.3       
+├─┬ https://opencollective.com/node-fetch
+│ │ └── node-fetch@3.3.2
+│ └── https://github.com/sponsors/jimmywarting
+│     └── fetch-blob@3.2.0, node-domexception@1.0.0
+├── https://github.com/sponsors/isaacs
+│   └── rimraf@5.0.10, glob@10.4.5, foreground-child@3.3.0, signal-exit@4.1.0, jackspeak@3.4.3, minimatch@9.0.5, path-scurry@1.11.1
+├── https://opencollective.com/parcel
+│   └── lightningcss@1.29.2, lightningcss-win32-x64-msvc@1.29.2
+├─┬ https://opencollective.com/babel
+│ │ └── @babel/core@7.28.4
+│ └── https://opencollective.com/browserslist
+│     └── browserslist@4.24.2, caniuse-lite@1.0.30001677, update-browserslist-db@1.1.1      
+├─┬ https://github.com/privatenumber/get-tsconfig?sponsor=1
+│ │ └── get-tsconfig@4.8.1
+│ └── https://github.com/privatenumber/resolve-pkg-maps?sponsor=1
+│     └── resolve-pkg-maps@1.0.0
+├─┬ https://paulmillr.com/funding/
+│ │ └── chokidar@3.6.0
+│ └── https://github.com/sponsors/jonschlinkert
+│     └── picomatch@2.3.1
+└── https://github.com/sponsors/antonk52
+    └── lilconfig@3.1.3
