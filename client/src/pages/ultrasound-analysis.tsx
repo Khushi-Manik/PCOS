@@ -141,14 +141,14 @@ export default function UltrasoundAnalysis() {
     }
   }, [results, previewUrl]);
 
-  // Simple follicle detection algorithm using dark region detection
+  // Improved follicle detection algorithm - only detects genuinely dark circular regions
   const detectFolliclesFromImage = (imageData: ImageData): any[] => {
     const { data, width, height } = imageData;
     const follicles: any[] = [];
-    const gridSize = 20; // Sample every 20 pixels
-    const minRadius = 8;
-    const maxRadius = 25;
-    const darknessThreshold = 80; // Darker than this value (0-255)
+    const gridSize = 15; // Finer sampling for better detection
+    const minRadius = 6;
+    const maxRadius = 30;
+    const darknessThreshold = 60; // Stricter threshold - must be quite dark (0-255)
 
     // Find dark regions
     for (let y = maxRadius; y < height - maxRadius; y += gridSize) {
@@ -159,26 +159,21 @@ export default function UltrasoundAnalysis() {
         const b = data[idx + 2];
         const brightness = (r + g + b) / 3;
 
-        // If pixel is dark enough, check if it's a circular dark region
+        // Only process very dark pixels
         if (brightness < darknessThreshold) {
-          // Sample points around this location to estimate if it's circular
-          const radius = estimateFollicleRadius(imageData, x, y, minRadius, maxRadius);
+          // Verify this is actually a dark circular region
+          const follicle = analyzeCircularRegion(imageData, x, y, minRadius, maxRadius);
           
-          if (radius > 0) {
-            // Check if we already have a follicle nearby
+          if (follicle) {
+            // Check if we already have a follicle nearby (avoid duplicates)
             const tooClose = follicles.some(f => {
-              const dx = f.center[0] - x;
-              const dy = f.center[1] - y;
-              return Math.sqrt(dx * dx + dy * dy) < (f.radius + radius);
+              const dx = f.center[0] - follicle.center[0];
+              const dy = f.center[1] - follicle.center[1];
+              return Math.sqrt(dx * dx + dy * dy) < (f.radius + follicle.radius) * 0.8;
             });
 
             if (!tooClose) {
-              follicles.push({
-                center: [x, y],
-                radius,
-                darkness: 255 - brightness,
-                method: 'client_dark_region'
-              });
+              follicles.push(follicle);
             }
           }
         }
@@ -188,21 +183,25 @@ export default function UltrasoundAnalysis() {
     return follicles;
   };
 
-  const estimateFollicleRadius = (
+  const analyzeCircularRegion = (
     imageData: ImageData,
     cx: number,
     cy: number,
     minR: number,
     maxR: number
-  ): number => {
+  ): any | null => {
     const { data, width, height } = imageData;
+    let bestRadius = 0;
+    let bestScore = 0;
     
-    // Check radiating outward from center
+    // Try different radii to find the best circular dark region
     for (let r = minR; r <= maxR; r += 2) {
       let darkCount = 0;
-      let totalCount = 0;
-      const samples = 16;
+      let brightCount = 0;
+      let totalDarkness = 0;
+      const samples = 24; // More samples for better circle detection
 
+      // Check points around the perimeter
       for (let i = 0; i < samples; i++) {
         const angle = (2 * Math.PI * i) / samples;
         const x = Math.round(cx + r * Math.cos(angle));
@@ -211,18 +210,47 @@ export default function UltrasoundAnalysis() {
         if (x >= 0 && x < width && y >= 0 && y < height) {
           const idx = (y * width + x) * 4;
           const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
-          totalCount++;
-          if (brightness < 80) darkCount++;
+          
+          if (brightness < 70) {
+            darkCount++;
+            totalDarkness += (70 - brightness);
+          } else {
+            brightCount++;
+          }
         }
       }
 
-      // If less than 50% of the perimeter is dark, we've found the edge
-      if (totalCount > 0 && darkCount / totalCount < 0.5) {
-        return r - 2;
+      // Calculate how "circular" and "dark" this region is
+      const circularScore = darkCount / samples;
+      
+      // Good follicle candidate: at least 60% of perimeter is dark
+      if (circularScore > 0.6 && darkCount > 0) {
+        const avgDarkness = totalDarkness / darkCount;
+        const score = circularScore * avgDarkness;
+        
+        if (score > bestScore) {
+          bestScore = score;
+          bestRadius = r;
+        }
+      }
+      
+      // If we found a good circle and now it's getting brighter, stop
+      if (bestRadius > 0 && brightCount > darkCount) {
+        break;
       }
     }
 
-    return 0; // No circular dark region found
+    // Only return if we found a genuinely circular dark region
+    if (bestRadius >= minR && bestScore > 15) {
+      return {
+        center: [cx, cy],
+        radius: bestRadius,
+        darkness: bestScore,
+        method: 'client_circle_detection'
+      };
+    }
+
+    return null;
   };
 
   if (showResults && results) {
