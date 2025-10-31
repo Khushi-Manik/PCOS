@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,8 @@ export default function UltrasoundAnalysis() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [results, setResults] = useState<any>(null);
   const [showResults, setShowResults] = useState(false);
+  const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -79,7 +81,60 @@ export default function UltrasoundAnalysis() {
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     }
+    if (processedImageUrl) {
+      URL.revokeObjectURL(processedImageUrl);
+      setProcessedImageUrl(null);
+    }
   };
+
+  // Draw follicles on canvas when results are available
+  useEffect(() => {
+    if (results && results.follicles && previewUrl && canvasRef.current) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const img = new Image();
+      img.onload = () => {
+        // Set canvas size to match image
+        canvas.width = img.width;
+        canvas.height = img.height;
+
+        // Draw the original image
+        ctx.drawImage(img, 0, 0);
+
+        // Draw follicles
+        if (results.follicles && results.follicles.length > 0) {
+          results.follicles.forEach((follicle: any) => {
+            const [x, y] = follicle.center;
+            const radius = follicle.radius;
+
+            // Draw yellow circle
+            ctx.strokeStyle = '#FFD700'; // Gold/Yellow
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // Draw red dot at center
+            ctx.fillStyle = '#FF0000'; // Red
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, 2 * Math.PI);
+            ctx.fill();
+          });
+        }
+
+        // Convert canvas to blob and create URL
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            setProcessedImageUrl(url);
+          }
+        });
+      };
+      img.src = previewUrl;
+    }
+  }, [results, previewUrl]);
 
   if (showResults && results) {
     return (
@@ -190,13 +245,14 @@ export default function UltrasoundAnalysis() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-xl font-heading">Processed Image</CardTitle>
-                  <CardDescription>With follicle detection overlay</CardDescription>
+                  <CardDescription>With follicle detection overlay (yellow circles, red dots)</CardDescription>
                 </CardHeader>
                 <CardContent>
+                  <canvas ref={canvasRef} style={{ display: 'none' }} />
                   <div className="relative bg-muted rounded-lg overflow-hidden aspect-video flex items-center justify-center">
-                    {results.processedImagePath ? (
+                    {processedImageUrl ? (
                       <img
-                        src={results.processedImagePath}
+                        src={processedImageUrl}
                         alt="Processed ultrasound with follicle detection"
                         className="max-w-full max-h-full object-contain"
                       />
