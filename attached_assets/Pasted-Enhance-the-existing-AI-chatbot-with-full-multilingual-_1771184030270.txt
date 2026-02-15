@@ -1,0 +1,59 @@
+Enhance the existing AI chatbot with full multilingual voice support.
+
+SUPPORTED LANGUAGES:
+- English (en-IN)
+- Hindi (hi-IN)
+- Marathi (mr-IN)
+
+CORE REQUIREMENTS:
+
+1. Speech-to-Text (Voice Input)
+- Add a microphone button in the chatbot UI
+- Allow users to speak instead of typing
+- Detect speech using browser Web Speech API (SpeechRecognition)
+- Use the selected language for speech recognition
+- Convert spoken input into text and send it to the existing chatbot logic
+- Show live listening feedback (e.g., "Listening...")
+
+2. Text-to-Speech (Voice Output)
+- Convert AI chatbot responses into spoken audio
+- Use browser SpeechSynthesis API
+- Voice language must match the user's selected language
+- Provide natural-sounding speech
+- Auto-play AI voice response after text response appears
+
+3. Language Awareness
+- Integrate with existing language selection (English/Hindi/Marathi)
+- Map languages correctly:
+  - English → en-IN
+  - Hindi → hi-IN
+  - Marathi → mr-IN
+- If browser does not support Marathi voice, fallback gracefully to Hindi or English
+- Ensure speech recognition and speech synthesis both use the same selected language
+
+4. Audio Controls
+- Add controls:
+  - Play / Pause AI voice
+  - Stop speaking
+  - Replay last AI response
+- Allow users to mute voice responses
+
+5. Permissions & Error Handling
+- Ask microphone permission only when mic button is clicked
+- Handle cases where:
+  - Microphone access is denied
+  - Browser does not support SpeechRecognition
+- Show user-friendly error messages
+- Do not crash the app under any condition
+
+6. Compatibility & Safety
+- Use ONLY free browser-based Web Speech APIs
+- No paid APIs or external services
+- Ensure compatibility with modern browsers (Chrome, Edge)
+- Keep existing chatbot logic, API calls, and response flow completely intact
+
+FINAL CHECKS:
+- Voice input works for English, Hindi, and Marathi
+- AI replies are spoken in the same language
+- Text chat continues to work normally
+- UI remains clean and responsive

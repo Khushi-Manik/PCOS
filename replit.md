@@ -155,3 +155,10 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - Chatbot (Gemini) now responds in user's preferred language (Hindi/Marathi) via system prompt instruction
 - Chat page fully internationalized with i18n translations for all UI text
 - Language sent from frontend to chat API, with fallback chain: request body > user.preferredLanguage > 'en'
+- Added voice support to chatbot: Speech-to-Text (Web Speech API SpeechRecognition) and Text-to-Speech (SpeechSynthesis)
+- Voice input supports English (en-IN), Hindi (hi-IN), Marathi (mr-IN) with language-aware recognition
+- AI responses auto-played via TTS matching user's selected language with fallback (mr→hi→en)
+- Audio controls: play/pause, stop, replay last response, mute/unmute toggle
+- Microphone permission requested on demand, graceful error handling for denied access or unsupported browsers
+- useVoice hook (client/src/hooks/use-voice.ts) encapsulates all voice logic
+- Voice i18n translations added for all 3 languages

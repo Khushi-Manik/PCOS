@@ -1,17 +1,21 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Send, Bot, User, ArrowLeft, Sparkles } from "lucide-react";
+import {
+  Loader2, Send, Bot, User, ArrowLeft, Sparkles,
+  Mic, MicOff, Volume2, VolumeX, Square, RotateCcw, Pause, Play
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useI18n } from "@/lib/i18n";
+import { useVoice } from "@/hooks/use-voice";
 
 interface Message {
   role: 'user' | 'assistant';
@@ -47,6 +51,19 @@ export default function LifestyleChat() {
   const [sessionId] = useState(() => `session-${Date.now()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [assessmentId, setAssessmentId] = useState<string | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const handleVoiceTranscript = useCallback((text: string) => {
+    setMessages(prev => [...prev, { role: 'user', content: text }]);
+    chatMutationRef.current?.(text);
+  }, []);
+
+  const voice = useVoice({
+    language,
+    onTranscript: handleVoiceTranscript,
+  });
+
+  const chatMutationRef = useRef<((msg: string) => void) | null>(null);
 
   const { data: assessments } = useQuery<ClinicalAssessment[]>({
     queryKey: ['/api/assessments/recent'],
@@ -116,6 +133,16 @@ export default function LifestyleChat() {
     scrollToBottom();
   }, [messages]);
 
+  useEffect(() => {
+    if (voice.sttError) {
+      toast({
+        title: t("common.error"),
+        description: t(voice.sttError),
+        variant: "destructive",
+      });
+    }
+  }, [voice.sttError]);
+
   const chatMutation = useMutation({
     mutationFn: async (userMessage: string) => {
       const response = await apiRequest("POST", "/api/chat", {
@@ -132,6 +159,7 @@ export default function LifestyleChat() {
         content: data.message,
         retrievedContext: data.retrievedContext
       }]);
+      voice.speak(data.message);
     },
     onError: (error: Error) => {
       toast({
@@ -141,6 +169,10 @@ export default function LifestyleChat() {
       });
     },
   });
+
+  useEffect(() => {
+    chatMutationRef.current = (msg: string) => chatMutation.mutate(msg);
+  }, [chatMutation.mutate]);
 
   const onSubmit = (data: { message: string }) => {
     if (!data.message.trim()) return;
@@ -174,6 +206,25 @@ export default function LifestyleChat() {
     chatMutation.mutate(query);
   };
 
+  useEffect(() => {
+    if (!voice.isSpeaking) setIsPaused(false);
+  }, [voice.isSpeaking]);
+
+  const handlePauseResume = () => {
+    if (isPaused) {
+      voice.resumeSpeaking();
+      setIsPaused(false);
+    } else {
+      voice.pauseSpeaking();
+      setIsPaused(true);
+    }
+  };
+
+  const handleStopSpeaking = () => {
+    voice.stopSpeaking();
+    setIsPaused(false);
+  };
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="border-b bg-card">
@@ -188,10 +239,23 @@ export default function LifestyleChat() {
               <h1 className="text-2xl font-bold font-heading" data-testid="text-chat-title">{t("chat.title")}</h1>
               <p className="text-sm text-muted-foreground" data-testid="text-chat-subtitle">{t("chat.subtitle")}</p>
             </div>
-            <Badge variant="outline" className="gap-1" data-testid="badge-ai-powered">
-              <Sparkles className="w-3 h-3" />
-              {t("chat.poweredByAI")}
-            </Badge>
+            <div className="flex items-center gap-2">
+              {voice.ttsSupported && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={voice.toggleMute}
+                  data-testid="button-toggle-mute"
+                  aria-label={voice.isMuted ? t("voice.unmute") : t("voice.mute")}
+                >
+                  {voice.isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                </Button>
+              )}
+              <Badge variant="outline" className="gap-1" data-testid="badge-ai-powered">
+                <Sparkles className="w-3 h-3" />
+                {t("chat.poweredByAI")}
+              </Badge>
+            </div>
           </div>
         </div>
       </div>
@@ -255,6 +319,20 @@ export default function LifestyleChat() {
                     )}
                   </div>
 
+                  {msg.role === 'assistant' && idx > 0 && voice.ttsSupported && (
+                    <div className="mt-1 flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => voice.speak(msg.content)}
+                        aria-label={t("voice.replay")}
+                        data-testid={`button-replay-${idx}`}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
+
                   {msg.retrievedContext && msg.retrievedContext.length > 0 && (
                     <div className="mt-2 text-xs text-muted-foreground">
                       <details className="cursor-pointer">
@@ -295,21 +373,71 @@ export default function LifestyleChat() {
             <div ref={messagesEndRef} />
           </div>
 
+          {voice.isSpeaking && (
+            <div className="border-t bg-muted/50 px-6 py-2">
+              <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 text-primary animate-pulse" />
+                  <span className="text-sm text-muted-foreground" data-testid="text-speaking-status">{t("voice.speaking")}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handlePauseResume}
+                    data-testid="button-pause-resume"
+                    aria-label={isPaused ? t("voice.resume") : t("voice.pause")}
+                  >
+                    {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleStopSpeaking}
+                    data-testid="button-stop-speaking"
+                    aria-label={t("voice.stop")}
+                  >
+                    <Square className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="border-t bg-card p-6">
-            <form onSubmit={handleSubmit(onSubmit)} className="flex gap-3">
+            {voice.isListening && (
+              <div className="flex items-center justify-center gap-2 mb-3" data-testid="voice-listening-indicator">
+                <div className="w-3 h-3 bg-destructive rounded-full animate-pulse" />
+                <span className="text-sm font-medium text-destructive">{t("voice.listening")}</span>
+              </div>
+            )}
+            <form onSubmit={handleSubmit(onSubmit)} className="flex items-end gap-2">
               <Textarea
                 {...register('message')}
                 placeholder={t("chat.placeholder")}
-                className="resize-none"
+                className="resize-none flex-1"
                 rows={2}
                 onKeyDown={handleKeyPress}
-                disabled={chatMutation.isPending}
+                disabled={chatMutation.isPending || voice.isListening}
                 data-testid="input-chat-message"
               />
+              {voice.sttSupported && (
+                <Button
+                  type="button"
+                  variant={voice.isListening ? "destructive" : "outline"}
+                  size="icon"
+                  onClick={voice.isListening ? voice.stopListening : voice.startListening}
+                  disabled={chatMutation.isPending}
+                  data-testid="button-mic"
+                  aria-label={voice.isListening ? t("voice.stopListening") : t("voice.tapToSpeak")}
+                >
+                  {voice.isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                </Button>
+              )}
               <Button
                 type="submit"
                 size="icon"
-                disabled={!message.trim() || chatMutation.isPending}
+                disabled={!message.trim() || chatMutation.isPending || voice.isListening}
                 data-testid="button-send-message"
               >
                 <Send className="w-5 h-5" />
