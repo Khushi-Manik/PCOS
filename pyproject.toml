@@ -9,4 +9,5 @@ dependencies = [
     "opencv-python>=4.11.0.86",
     "pillow>=12.0.0",
     "tensorflow>=2.20.0",
+    "vadersentiment>=3.3.2",
 ]

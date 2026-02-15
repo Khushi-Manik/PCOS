@@ -39,6 +39,30 @@ function findPythonServicePath(serviceName: string): string {
   return path.join(process.cwd(), 'server', 'python', serviceName);
 }
 
+async function analyzeSentimentAsync(message: string, userId: number | null): Promise<void> {
+  const { randomUUID } = await import('crypto');
+  const tempPath = path.join(process.cwd(), 'server', 'python', `temp_sentiment_${randomUUID()}.txt`);
+  try {
+    const pythonPath = findPythonServicePath('sentiment_service.py');
+    await fs.writeFile(tempPath, message.substring(0, 5000));
+    const { stdout, stderr } = await execAsync(`python3 "${pythonPath}" "${tempPath}"`);
+    if (stderr) console.error('Sentiment stderr:', stderr);
+    const result = JSON.parse(stdout);
+    if (result.sentiment) {
+      await storage.createSentimentLog({
+        userId: userId,
+        message: message.substring(0, 500),
+        sentiment: result.sentiment,
+        confidence: result.confidence,
+      });
+    }
+  } catch (error: any) {
+    console.error('Sentiment analysis error (non-blocking):', error.message);
+  } finally {
+    try { await fs.unlink(tempPath); } catch (e) {}
+  }
+}
+
 async function runPythonML(command: string, data: string, useTempFile: boolean = false): Promise<any> {
   const { randomUUID } = await import('crypto');
   const tempInputPath = useTempFile ? path.join(process.cwd(), 'server', 'python', `temp_ml_${randomUUID()}.txt`) : null;
@@ -508,6 +532,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         content: message,
         retrievedContext: null,
       });
+      analyzeSentimentAsync(message, req.user.id);
       let clinicalContext = null;
       if (assessmentId) {
         const assessment = await storage.getClinicalAssessment(parseInt(assessmentId));
@@ -572,6 +597,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(messages);
     } catch (error: any) {
       res.status(500).json({ message: "Failed to fetch chat history" });
+    }
+  });
+
+  app.get("/api/sentiment/summary", authenticateToken, async (req: any, res) => {
+    try {
+      const summary = await storage.getSentimentSummary(req.user.id);
+      res.json(summary);
+    } catch (error: any) {
+      console.error('Sentiment summary error:', error);
+      res.status(500).json({ message: "Failed to fetch sentiment summary" });
     }
   });
 

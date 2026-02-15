@@ -26,7 +26,14 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - Context-aware recommendations based on user's clinical data
 - Chat history persistence per user in PostgreSQL
 
-### 4. User Authentication
+### 4. Sentiment Analysis
+- VADER (Valence Aware Dictionary and sEntiment Reasoner) for text sentiment detection
+- Analyzes user messages sent to chatbot (Positive/Neutral/Negative)
+- Runs asynchronously (fire-and-forget) to avoid slowing chatbot response
+- Results stored in sentiment_logs table with timestamps
+- Dashboard shows mood summary with counts and percentages
+
+### 5. User Authentication
 - JWT-based authentication with bcryptjs password hashing
 - Signup/Login with email and password
 - Google Sign-In (OAuth 2.0) with automatic account linking
@@ -95,6 +102,9 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - GET /api/chat/messages/:sessionId - Get chat messages
 - GET /api/chat/history - Get user chat history (requires auth)
 
+### Sentiment
+- GET /api/sentiment/summary - Get sentiment analysis summary (requires auth)
+
 ### System
 - GET /api/health - Database health check
 
@@ -121,6 +131,11 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - SESSION_SECRET - JWT signing secret
 
 ## Recent Changes (February 15, 2026)
+- Added sentiment analysis for chat messages using VADER (free, open-source NLP)
+- Sentiment runs asynchronously to avoid slowing chatbot responses
+- Added GET /api/sentiment/summary endpoint with mood breakdown
+- Dashboard shows Mood Tracker card with positive/neutral/negative counts and recent logs
+- Added i18n translations for sentiment features in English, Hindi, Marathi
 - Added first-time user onboarding tour with 5-step modal walkthrough
 - Onboarding shown only for new users (onboardingCompleted=false), skipped for returning users
 - Unified email-based identity: one email = one account across all login methods

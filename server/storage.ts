@@ -55,6 +55,7 @@ export interface IStorage {
 
   createSentimentLog(log: InsertSentimentLog): Promise<SentimentLog>;
   getSentimentLogs(userId: number): Promise<SentimentLog[]>;
+  getSentimentSummary(userId: number): Promise<{ positive: number; neutral: number; negative: number; total: number; recentLogs: SentimentLog[] }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -228,6 +229,19 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(sentimentLogs)
       .where(eq(sentimentLogs.userId, userId))
       .orderBy(desc(sentimentLogs.createdAt));
+  }
+
+  async getSentimentSummary(userId: number): Promise<{ positive: number; neutral: number; negative: number; total: number; recentLogs: SentimentLog[] }> {
+    const logs = await db.select().from(sentimentLogs)
+      .where(eq(sentimentLogs.userId, userId))
+      .orderBy(desc(sentimentLogs.createdAt));
+
+    const positive = logs.filter(l => l.sentiment === 'Positive').length;
+    const neutral = logs.filter(l => l.sentiment === 'Neutral').length;
+    const negative = logs.filter(l => l.sentiment === 'Negative').length;
+    const recentLogs = logs.slice(0, 10);
+
+    return { positive, neutral, negative, total: logs.length, recentLogs };
   }
 }
 
