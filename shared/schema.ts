@@ -1,31 +1,48 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, json, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, json, boolean, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Clinical Assessment Schema - 13 Core Parameters
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  preferredLanguage: text("preferred_language").default("en"),
+  onboardingCompleted: boolean("onboarding_completed").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+
 export const clinicalAssessments = pgTable("clinical_assessments", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  
-  // Core 13 Parameters for PCOS Prediction
-  age: integer("age").notNull(), // Age (yrs)
-  weight: real("weight").notNull(), // Weight (Kg)
-  height: real("height").notNull(), // Height (Cm)
-  bmi: real("bmi"), // BMI (calculated)
-  cycleRegularity: text("cycle_regularity").notNull(), // Cycle (R/I)
-  cycleLength: integer("cycle_length"), // Cycle length (days)
-  hairGrowth: boolean("hair_growth").default(false), // hair growth (Y/N) - Hirsutism
-  pimples: boolean("pimples").default(false), // Pimples (Y/N)
-  hairLoss: boolean("hair_loss").default(false), // Hair loss (Y/N)
-  weightGain: boolean("weight_gain").default(false), // Weight gain (Y/N)
-  skinDarkening: boolean("skin_darkening").default(false), // Skin darkening (Y/N)
-  marriageStatus: integer("marriage_status"), // Marriage Status (Yrs)
-  fastFood: boolean("fast_food").default(false), // Fast food (Y/N)
-  
-  // Prediction Results
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  age: integer("age").notNull(),
+  weight: real("weight").notNull(),
+  height: real("height").notNull(),
+  bmi: real("bmi"),
+  cycleRegularity: text("cycle_regularity").notNull(),
+  cycleLength: integer("cycle_length"),
+  hairGrowth: boolean("hair_growth").default(false),
+  pimples: boolean("pimples").default(false),
+  hairLoss: boolean("hair_loss").default(false),
+  weightGain: boolean("weight_gain").default(false),
+  skinDarkening: boolean("skin_darkening").default(false),
+  marriageStatus: integer("marriage_status"),
+  fastFood: boolean("fast_food").default(false),
   hasPcos: boolean("has_pcos"),
   confidence: real("confidence"),
-  
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -43,25 +60,20 @@ export const insertClinicalAssessmentSchema = createInsertSchema(clinicalAssessm
   skinDarkening: z.boolean().default(false),
   fastFood: z.boolean().default(false),
   marriageStatus: z.number().optional(),
+  userId: z.number().optional().nullable(),
 });
 
 export type InsertClinicalAssessment = z.infer<typeof insertClinicalAssessmentSchema>;
 export type ClinicalAssessment = typeof clinicalAssessments.$inferSelect;
 
-// Ultrasound Analysis Schema
 export const ultrasoundAnalyses = pgTable("ultrasound_analyses", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  assessmentId: varchar("assessment_id"),
-  
-  // Image Information
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  assessmentId: integer("assessment_id"),
   originalImagePath: text("original_image_path").notNull(),
   processedImagePath: text("processed_image_path"),
-  
-  // CNN Classification Results
   hasPcos: boolean("has_pcos"),
   confidence: real("confidence"),
-  
-  // Follicle Detection Results
   follicleCount: integer("follicle_count").default(0),
   follicles: json("follicles").$type<Array<{
     center: [number, number];
@@ -69,7 +81,6 @@ export const ultrasoundAnalyses = pgTable("ultrasound_analyses", {
     darkness: number;
     method: string;
   }>>(),
-  
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -86,22 +97,18 @@ export const insertUltrasoundAnalysisSchema = createInsertSchema(ultrasoundAnaly
 export type InsertUltrasoundAnalysis = z.infer<typeof insertUltrasoundAnalysisSchema>;
 export type UltrasoundAnalysis = typeof ultrasoundAnalyses.$inferSelect;
 
-// Chat Messages Schema
 export const chatMessages = pgTable("chat_messages", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
   sessionId: varchar("session_id").notNull(),
-  assessmentId: varchar("assessment_id"), // Link to clinical assessment for context
-  
-  role: text("role").notNull(), // user or assistant
+  assessmentId: integer("assessment_id"),
+  role: text("role").notNull(),
   content: text("content").notNull(),
-  
-  // RAG Context
   retrievedContext: json("retrieved_context").$type<Array<{
     source: string;
     content: string;
     relevance: number;
   }>>(),
-  
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -113,17 +120,19 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 
-// Users (keeping the existing user schema)
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const sentimentLogs = pgTable("sentiment_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id),
+  message: text("message").notNull(),
+  sentiment: text("sentiment").notNull(),
+  confidence: real("confidence"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertSentimentLogSchema = createInsertSchema(sentimentLogs).omit({
+  id: true,
+  createdAt: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type InsertSentimentLog = z.infer<typeof insertSentimentLogSchema>;
+export type SentimentLog = typeof sentimentLogs.$inferSelect;

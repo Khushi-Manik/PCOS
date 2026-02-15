@@ -40,9 +40,13 @@ export default function UltrasoundAnalysis() {
       const formData = new FormData();
       formData.append('ultrasound', file);
       
+      const token = localStorage.getItem("pcos_token");
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
       const response = await fetch('/api/ultrasound/analyze', {
         method: 'POST',
         body: formData,
+        headers,
       });
 
       if (!response.ok) {

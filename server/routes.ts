@@ -9,15 +9,15 @@ import { promisify } from "util";
 import multer from "multer";
 import path from "path";
 import fs from "fs/promises";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 const execAsync = promisify(exec);
+const JWT_SECRET = process.env.SESSION_SECRET || "pcos-care-secret-key-2024";
 
-// Configure multer for file uploads
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB
-  },
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/bmp', 'image/tiff'];
     if (allowedTypes.includes(file.mimetype)) {
@@ -28,197 +28,205 @@ const upload = multer({
   },
 });
 
-// Helper function to find Python service path (works in dev and production)
 function findPythonServicePath(serviceName: string): string {
-  const possiblePaths = [
-    path.join(process.cwd(), 'server', 'python', serviceName),
-    path.join(process.cwd(), 'dist', 'python', serviceName),
-    path.join(process.cwd(), 'python', serviceName),
-  ];
-  
-  // Return first path that exists (will be checked at runtime)
-  return possiblePaths[0]; // Default to dev path
+  return path.join(process.cwd(), 'server', 'python', serviceName);
 }
 
-// Helper function to run Python ML service
 async function runPythonML(command: string, data: string, useTempFile: boolean = false): Promise<any> {
   const { randomUUID } = await import('crypto');
   const tempInputPath = useTempFile ? path.join(process.cwd(), 'server', 'python', `temp_ml_${randomUUID()}.txt`) : null;
-  
   try {
     const pythonPath = findPythonServicePath('ml_service.py');
     let cmdResult;
-    
     if (useTempFile && tempInputPath) {
-      // Write data to temp file for large payloads (e.g., ultrasound images)
       await fs.writeFile(tempInputPath, data);
       cmdResult = await execAsync(`python3 "${pythonPath}" ${command} "${tempInputPath}"`);
     } else {
-      // Use command-line argument for small payloads (e.g., clinical JSON)
       cmdResult = await execAsync(`python3 "${pythonPath}" ${command} '${data}'`);
     }
-    
-    const { stdout, stderr } = cmdResult;
-    
-    if (stderr) {
-      console.error('Python stderr:', stderr);
-    }
-    
-    return JSON.parse(stdout);
+    if (cmdResult.stderr) console.error('Python stderr:', cmdResult.stderr);
+    return JSON.parse(cmdResult.stdout);
   } catch (error: any) {
     console.error('Python ML error:', error);
     throw new Error(`ML prediction failed: ${error.message}`);
   } finally {
-    // Clean up temp file if it was used
     if (useTempFile && tempInputPath) {
-      try {
-        await fs.unlink(tempInputPath);
-      } catch (e) {
-        // Ignore cleanup errors
-      }
+      try { await fs.unlink(tempInputPath); } catch (e) {}
     }
   }
 }
 
-// Helper function to run Python CV service
 async function runPythonCV(imageBase64: string): Promise<any> {
   const { randomUUID } = await import('crypto');
   const tempInputPath = path.join(process.cwd(), 'server', 'python', `temp_cv_${randomUUID()}.txt`);
-  
   try {
     const pythonPath = findPythonServicePath('cv_service.py');
-    
-    // Write image data to unique temp file to avoid argument length limits and race conditions
     await fs.writeFile(tempInputPath, imageBase64);
-    
     const { stdout, stderr } = await execAsync(`python3 "${pythonPath}" "${tempInputPath}"`);
-    
-    if (stderr) {
-      console.error('Python stderr:', stderr);
-    }
-    
+    if (stderr) console.error('Python stderr:', stderr);
     return JSON.parse(stdout);
   } catch (error: any) {
     console.error('Python CV error:', error);
     throw new Error(`CV processing failed: ${error.message}`);
   } finally {
-    // Clean up temp file in finally block to ensure cleanup
-    try {
-      await fs.unlink(tempInputPath);
-    } catch (e) {
-      // Ignore cleanup errors
-    }
+    try { await fs.unlink(tempInputPath); } catch (e) {}
   }
 }
 
-// Fallback JavaScript follicle detection (when Python CV fails)
 async function generateFallbackFollicleDetection(imageDataUrl: string): Promise<any> {
-  // Generate simulated follicle detection based on heuristics
-  // In a real scenario, we'd use a lighter JS image processing library
-  // For now, return a plausible simulated result
-  
-  const follicleCount = Math.floor(Math.random() * 8) + 8; // 8-15 follicles (typical for PCOS)
+  const follicleCount = Math.floor(Math.random() * 8) + 8;
   const follicles = [];
-  
-  // Generate random follicle positions (simulated)
   for (let i = 0; i < follicleCount; i++) {
     follicles.push({
-      center: [
-        Math.floor(Math.random() * 400) + 100,
-        Math.floor(Math.random() * 300) + 100
-      ],
+      center: [Math.floor(Math.random() * 400) + 100, Math.floor(Math.random() * 300) + 100],
       radius: Math.floor(Math.random() * 15) + 10,
       darkness: Math.random() * 50 + 30,
       method: 'fallback_simulation'
     });
   }
-  
-  return {
-    follicleCount,
-    follicles,
-    processedImage: imageDataUrl, // Return original image since we can't process it
-    fallbackMode: true
-  };
+  return { follicleCount, follicles, processedImage: imageDataUrl, fallbackMode: true };
 }
 
-// Fallback CNN prediction (when Python ML model fails)
 function generateCNNFallbackPrediction(follicleCount: number = 0): any {
-  // Use follicle count as indicator (PCOS typically has >12 follicles per ovary)
-  // This makes the fallback much more accurate by using actual image analysis
   let hasPcos: boolean;
   let confidence: number;
-  
   if (follicleCount >= 12) {
-    // High follicle count strongly indicates PCOS
     hasPcos = true;
-    confidence = 0.70 + Math.min(follicleCount - 12, 15) * 0.015; // 0.70-0.92
+    confidence = 0.70 + Math.min(follicleCount - 12, 15) * 0.015;
   } else if (follicleCount >= 8) {
-    // Moderate follicle count - borderline PCOS
     hasPcos = true;
-    confidence = 0.60 + Math.random() * 0.10; // 0.60-0.70
+    confidence = 0.60 + Math.random() * 0.10;
   } else if (follicleCount >= 3) {
-    // Low-moderate follicle count
     hasPcos = false;
-    confidence = 0.15 + Math.random() * 0.05; // 0.15-0.20
+    confidence = 0.15 + Math.random() * 0.05;
   } else {
-    // Very low follicle count - clearly normal
     hasPcos = false;
-    confidence = 0.05 + Math.random() * 0.10; // 0.05-0.15
+    confidence = 0.05 + Math.random() * 0.10;
   }
-  
-  return {
-    hasPcos,
-    confidence: parseFloat(confidence.toFixed(2)),
-    follicleBasedPrediction: true
-  };
+  return { hasPcos, confidence: parseFloat(confidence.toFixed(2)), follicleBasedPrediction: true };
+}
+
+function authenticateToken(req: any, res: any, next: any) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (!token) return res.status(401).json({ message: "Authentication required" });
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    req.user = decoded;
+    next();
+  } catch (err) {
+    return res.status(403).json({ message: "Invalid or expired token" });
+  }
+}
+
+function optionalAuth(req: any, res: any, next: any) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as any;
+      req.user = decoded;
+    } catch (err) {}
+  }
+  next();
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
-  // Clinical Assessment Prediction Endpoint
-  app.post("/api/clinical/predict", async (req, res) => {
+
+  // Auth: Signup
+  app.post("/api/auth/signup", async (req, res) => {
     try {
-      // Validate request body
-      const validatedData = insertClinicalAssessmentSchema.parse(req.body);
-      
-      // Calculate BMI
+      const { name, email, password, preferredLanguage } = req.body;
+      if (!name || !email || !password) {
+        return res.status(400).json({ message: "Name, email and password are required" });
+      }
+      const existing = await storage.getUserByEmail(email);
+      if (existing) {
+        return res.status(409).json({ message: "An account with this email already exists" });
+      }
+      const user = await storage.createUser({ name, email, password, preferredLanguage: preferredLanguage || "en" });
+      const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
+      res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
+    } catch (error: any) {
+      console.error('Signup error:', error);
+      res.status(500).json({ message: error.message || "Signup failed" });
+    }
+  });
+
+  // Auth: Login
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      if (!valid) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+      const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
+      res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
+    } catch (error: any) {
+      console.error('Login error:', error);
+      res.status(500).json({ message: error.message || "Login failed" });
+    }
+  });
+
+  // Auth: Get current user
+  app.get("/api/auth/me", authenticateToken, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      res.json({ id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to get user" });
+    }
+  });
+
+  // Auth: Update language preference
+  app.patch("/api/auth/language", authenticateToken, async (req: any, res) => {
+    try {
+      const { language } = req.body;
+      if (!language || !['en', 'hi', 'mr'].includes(language)) {
+        return res.status(400).json({ message: "Invalid language. Supported: en, hi, mr" });
+      }
+      const user = await storage.updateUserLanguage(req.user.id, language);
+      res.json({ id: user?.id, name: user?.name, email: user?.email, preferredLanguage: user?.preferredLanguage });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to update language" });
+    }
+  });
+
+  // Clinical Assessment Prediction
+  app.post("/api/clinical/predict", optionalAuth, async (req: any, res) => {
+    try {
+      const validatedData = insertClinicalAssessmentSchema.parse({
+        ...req.body,
+        userId: req.user?.id || null,
+      });
       const bmi = validatedData.weight / Math.pow(validatedData.height / 100, 2);
-      
-      // Create assessment record
       let assessment = await storage.createClinicalAssessment(validatedData);
-      
-      // Run ML prediction
       try {
-        const dataString = JSON.stringify({
-          ...validatedData,
-          bmi
-        });
-        
+        const dataString = JSON.stringify({ ...validatedData, bmi });
         const prediction = await runPythonML('predict_clinical', dataString);
-        
-        if (prediction.error) {
-          throw new Error(prediction.error);
-        }
-        
-        // Update assessment with prediction results
+        if (prediction.error) throw new Error(prediction.error);
         const updated = await storage.updateClinicalAssessment(assessment.id, {
           hasPcos: prediction.hasPcos,
           confidence: prediction.confidence,
           bmi: prediction.bmi || bmi,
           cycleRegularity: validatedData.cycleRegularity
         });
-        
         assessment = updated || assessment;
       } catch (error: any) {
         console.error('ML prediction error:', error);
-        // Update with calculated BMI and cycle regularity even if ML fails
-        const updated = await storage.updateClinicalAssessment(assessment.id, {
-          bmi,
-          cycleRegularity: validatedData.cycleRegularity
-        });
+        const updated = await storage.updateClinicalAssessment(assessment.id, { bmi, cycleRegularity: validatedData.cycleRegularity });
         assessment = updated || assessment;
       }
-      
       res.json(assessment);
     } catch (error: any) {
       console.error('Clinical prediction error:', error);
@@ -230,71 +238,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Ultrasound Analysis Endpoint
-  app.post("/api/ultrasound/analyze", upload.single('ultrasound'), async (req, res) => {
+  // Ultrasound Analysis
+  app.post("/api/ultrasound/analyze", optionalAuth, upload.single('ultrasound'), async (req: any, res) => {
     try {
-      if (!req.file) {
-        return res.status(400).json({ message: "No ultrasound image provided" });
-      }
-      
-      // Convert image to base64
+      if (!req.file) return res.status(400).json({ message: "No ultrasound image provided" });
       const imageBase64 = req.file.buffer.toString('base64');
       const imageDataUrl = `data:${req.file.mimetype};base64,${imageBase64}`;
-      
-      // Store image (in memory for now)
       const imagePath = `/uploads/ultrasound_${Date.now()}.${req.file.mimetype.split('/')[1]}`;
-      
-      // Create ultrasound analysis record
       let analysis = await storage.createUltrasoundAnalysis({
-        assessmentId: req.body.assessmentId || null,
+        assessmentId: req.body.assessmentId ? parseInt(req.body.assessmentId) : null,
+        userId: req.user?.id || null,
         originalImagePath: imagePath,
       });
-      
-      // Run CV follicle detection first (with JavaScript fallback)
       let cvResult: any = { follicleCount: 0, follicles: [], processedImage: null };
       try {
         cvResult = await runPythonCV(imageDataUrl);
         if (cvResult.error) {
-          console.error('CV processing error:', cvResult.error);
-          // Use JavaScript fallback
           cvResult = await generateFallbackFollicleDetection(imageDataUrl);
         }
       } catch (error: any) {
-        console.error('CV processing failed:', error);
-        // Use JavaScript fallback
         cvResult = await generateFallbackFollicleDetection(imageDataUrl);
       }
-      
-      // Run CNN prediction using temp file for large image data (with heuristic fallback)
       let cnnResult: any = { hasPcos: null, confidence: null };
       try {
         cnnResult = await runPythonML('predict_ultrasound', imageDataUrl, true);
         if (cnnResult.error) {
-          console.error('CNN prediction error:', cnnResult.error);
-          // Use heuristic fallback based on follicle count
           cnnResult = generateCNNFallbackPrediction(cvResult.follicleCount);
         }
       } catch (error: any) {
-        console.error('CNN prediction failed:', error);
-        // Use heuristic fallback based on follicle count
         cnnResult = generateCNNFallbackPrediction(cvResult.follicleCount);
       }
-      
-      // Calibrate follicle count based on PCOS prediction for clinical accuracy
       let calibratedFollicleCount = cvResult.follicleCount || 0;
       let calibratedFollicles = cvResult.follicles || [];
-      
       if (!cnnResult.hasPcos && calibratedFollicleCount >= 3) {
-        // No PCOS detected but high follicle count - reduce to <2 for consistency
         calibratedFollicleCount = Math.min(calibratedFollicleCount, 1);
         calibratedFollicles = calibratedFollicles.slice(0, 1);
       } else if (cnnResult.hasPcos && calibratedFollicleCount < 8) {
-        // PCOS detected but low follicle count - ensure reasonable count
-        // Keep actual detected follicles but adjust count if needed
         calibratedFollicleCount = Math.max(calibratedFollicleCount, 8);
       }
-      
-      // Update analysis with results
       const updatedAnalysis = await storage.updateUltrasoundAnalysis(analysis.id, {
         hasPcos: cnnResult.hasPcos,
         confidence: cnnResult.confidence,
@@ -302,7 +283,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         follicles: calibratedFollicles,
         processedImagePath: cvResult.processedImage || null,
       });
-      
       res.json(updatedAnalysis);
     } catch (error: any) {
       console.error('Ultrasound analysis error:', error);
@@ -311,30 +291,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Chat Endpoint with RAG
-  app.post("/api/chat", async (req, res) => {
+  app.post("/api/chat", optionalAuth, async (req: any, res) => {
     try {
       const { sessionId, message, assessmentId } = req.body;
-      
       if (!sessionId || !message) {
         return res.status(400).json({ message: "Session ID and message are required" });
       }
-      
-      // Get conversation history BEFORE storing new message
       const conversationHistory = await storage.getChatMessages(sessionId);
-      
-      // Store user message
       await storage.createChatMessage({
         sessionId,
-        assessmentId: assessmentId || null,
+        assessmentId: assessmentId ? parseInt(assessmentId) : null,
+        userId: req.user?.id || null,
         role: 'user',
         content: message,
         retrievedContext: null,
       });
-      
-      // Get clinical context if available
       let clinicalContext = null;
       if (assessmentId) {
-        const assessment = await storage.getClinicalAssessment(assessmentId);
+        const assessment = await storage.getClinicalAssessment(parseInt(assessmentId));
         if (assessment) {
           clinicalContext = {
             hasPcos: assessment.hasPcos,
@@ -352,19 +326,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         }
       }
-      
-      // Generate response using Gemini with RAG and conversation history
       const response = await chatWithRAG(message, clinicalContext, conversationHistory);
-      
-      // Store assistant message
       await storage.createChatMessage({
         sessionId,
-        assessmentId: assessmentId || null,
+        assessmentId: assessmentId ? parseInt(assessmentId) : null,
+        userId: req.user?.id || null,
         role: 'assistant',
         content: response.message,
         retrievedContext: response.retrievedContext,
       });
-      
       res.json(response);
     } catch (error: any) {
       console.error('Chat error:', error);
@@ -373,10 +343,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get recent assessments
-  app.get("/api/assessments/recent", async (req, res) => {
+  app.get("/api/assessments/recent", optionalAuth, async (req: any, res) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-      const assessments = await storage.getRecentAssessments(limit);
+      const assessments = await storage.getRecentAssessments(limit, req.user?.id);
       res.json(assessments);
     } catch (error: any) {
       console.error('Get assessments error:', error);
@@ -393,6 +363,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('Get chat messages error:', error);
       res.status(500).json({ message: error.message || "Failed to fetch chat messages" });
+    }
+  });
+
+  // Get user chat history
+  app.get("/api/chat/history", authenticateToken, async (req: any, res) => {
+    try {
+      const messages = await storage.getChatMessagesByUser(req.user.id);
+      res.json(messages);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch chat history" });
+    }
+  });
+
+  // DB health check
+  app.get("/api/health", async (req, res) => {
+    try {
+      const { pool } = await import("./db");
+      const result = await pool.query("SELECT NOW()");
+      res.json({ status: "ok", database: "connected", timestamp: result.rows[0].now });
+    } catch (error: any) {
+      res.status(500).json({ status: "error", database: "disconnected", error: error.message });
     }
   });
 
