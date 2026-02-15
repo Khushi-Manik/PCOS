@@ -227,7 +227,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const existing = await storage.getUserByEmail(email);
       if (existing) {
-        return res.status(409).json({ message: "An account with this email already exists" });
+        if (!existing.passwordHash && existing.googleId) {
+          const user = await storage.setUserPassword(existing.id, password);
+          if (!user) return res.status(500).json({ message: "Failed to set password" });
+          const token = await createAndSetSession(res, user);
+          return res.json({ user: sanitizeUser(user), token });
+        }
+        return res.status(409).json({ message: "An account with this email already exists. Please log in instead." });
       }
       const user = await storage.createUser({ name, email, password, preferredLanguage: preferredLanguage || "en" });
       const token = await createAndSetSession(res, user);
@@ -249,7 +255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid email or password" });
       }
       if (!user.passwordHash) {
-        return res.status(401).json({ message: "This account uses Google Sign-In. Please sign in with Google or set up a password first." });
+        return res.status(401).json({ message: "This account uses Google Sign-In. Please sign in with Google, or use Sign Up to set a password." });
       }
       const valid = await bcrypt.compare(password, user.passwordHash);
       if (!valid) {
@@ -285,11 +291,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { sub: googleId, email, name, picture } = payload;
 
       let user = await storage.getUserByGoogleId(googleId!);
+      let isNewUser = false;
 
       if (!user) {
         const existingByEmail = await storage.getUserByEmail(email!);
         if (existingByEmail) {
           await storage.linkGoogleId(existingByEmail.id, googleId!);
+          if (existingByEmail.needsPasswordSetup) {
+            await storage.skipPasswordSetup(existingByEmail.id);
+          }
           user = await storage.getUser(existingByEmail.id);
         } else {
           user = await storage.createGoogleUser({
@@ -297,6 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             email: email!,
             googleId: googleId!,
           });
+          isNewUser = true;
         }
       }
 

@@ -11,7 +11,6 @@ import ClinicalAssessment from "@/pages/clinical-assessment";
 import UltrasoundAnalysis from "@/pages/ultrasound-analysis";
 import LifestyleChat from "@/pages/lifestyle-chat";
 import AuthPage from "@/pages/auth-page";
-import SetupPassword from "@/pages/setup-password";
 import NotFound from "@/pages/not-found";
 
 function AppRoutes() {
@@ -27,10 +26,6 @@ function AppRoutes() {
 
   if (!user) {
     return <AuthPage />;
-  }
-
-  if (user.needsPasswordSetup) {
-    return <SetupPassword />;
   }
 
   return (

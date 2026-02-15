@@ -81,6 +81,7 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - GET /api/auth/me - Get current user (requires auth)
 - GET /api/auth/google-client-id - Get Google OAuth client ID
 - PATCH /api/auth/language - Update language preference (requires auth)
+- PATCH /api/auth/onboarding - Complete onboarding tour (requires auth)
 
 ### Clinical
 - POST /api/clinical/predict - Clinical assessment with ML prediction (optional auth)
@@ -120,6 +121,14 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - SESSION_SECRET - JWT signing secret
 
 ## Recent Changes (February 15, 2026)
+- Added first-time user onboarding tour with 5-step modal walkthrough
+- Onboarding shown only for new users (onboardingCompleted=false), skipped for returning users
+- Unified email-based identity: one email = one account across all login methods
+- Signup with existing Google-only email auto-links password instead of 409 error
+- Google sign-in with existing email auto-links account, preserves onboarding state
+- Removed mandatory password setup redirect for Google users
+- Added PATCH /api/auth/onboarding endpoint for completing onboarding
+- Added i18n translations for onboarding in English, Hindi, Marathi
 - Migrated from in-memory storage to PostgreSQL with Drizzle ORM
 - Added user authentication system (JWT + bcryptjs)
 - Created login/signup page with form validation

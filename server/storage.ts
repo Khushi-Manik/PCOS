@@ -94,7 +94,7 @@ export class DatabaseStorage implements IStorage {
       passwordHash: null,
       preferredLanguage: userData.preferredLanguage || "en",
       onboardingCompleted: false,
-      needsPasswordSetup: true,
+      needsPasswordSetup: false,
     }).returning();
     return user;
   }
