@@ -47,6 +47,7 @@ export default function UltrasoundAnalysis() {
         method: 'POST',
         body: formData,
         headers,
+        credentials: 'include',
       });
 
       if (!response.ok) {

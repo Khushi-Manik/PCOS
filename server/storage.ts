@@ -1,4 +1,4 @@
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, lt, and } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -6,6 +6,7 @@ import {
   ultrasoundAnalyses,
   chatMessages,
   sentimentLogs,
+  sessions,
   type User,
   type InsertUser,
   type ClinicalAssessment,
@@ -16,6 +17,8 @@ import {
   type InsertChatMessage,
   type SentimentLog,
   type InsertSentimentLog,
+  type Session,
+  type InsertSession,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
@@ -24,6 +27,12 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: { name: string; email: string; password: string; preferredLanguage?: string }): Promise<User>;
   updateUserLanguage(id: number, language: string): Promise<User | undefined>;
+
+  createSession(session: InsertSession): Promise<Session>;
+  getSessionByToken(token: string): Promise<Session | undefined>;
+  deleteSession(token: string): Promise<void>;
+  deleteUserSessions(userId: number): Promise<void>;
+  deleteExpiredSessions(): Promise<number>;
 
   getClinicalAssessment(id: number): Promise<ClinicalAssessment | undefined>;
   getRecentAssessments(limit?: number, userId?: number): Promise<ClinicalAssessment[]>;
@@ -68,6 +77,30 @@ export class DatabaseStorage implements IStorage {
   async updateUserLanguage(id: number, language: string): Promise<User | undefined> {
     const [user] = await db.update(users).set({ preferredLanguage: language }).where(eq(users.id, id)).returning();
     return user;
+  }
+
+  async createSession(sessionData: InsertSession): Promise<Session> {
+    const [session] = await db.insert(sessions).values(sessionData).returning();
+    return session;
+  }
+
+  async getSessionByToken(token: string): Promise<Session | undefined> {
+    const [session] = await db.select().from(sessions)
+      .where(and(eq(sessions.token, token), lt(new Date(), sessions.expiresAt)));
+    return session;
+  }
+
+  async deleteSession(token: string): Promise<void> {
+    await db.delete(sessions).where(eq(sessions.token, token));
+  }
+
+  async deleteUserSessions(userId: number): Promise<void> {
+    await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  async deleteExpiredSessions(): Promise<number> {
+    const result = await db.delete(sessions).where(lt(sessions.expiresAt, new Date())).returning();
+    return result.length;
   }
 
   async getClinicalAssessment(id: number): Promise<ClinicalAssessment | undefined> {

@@ -32,8 +32,8 @@ export function Navigation() {
     return location.startsWith(path);
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     window.location.href = '/auth';
   };
 

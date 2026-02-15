@@ -14,7 +14,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string, preferredLanguage?: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateLanguage: (language: string) => Promise<void>;
 }
 
@@ -27,26 +27,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const savedToken = localStorage.getItem("pcos_token");
-    if (savedToken) {
-      setToken(savedToken);
-      fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${savedToken}` },
+    const headers: Record<string, string> = {};
+    if (savedToken) headers["Authorization"] = `Bearer ${savedToken}`;
+
+    fetch("/api/auth/me", {
+      credentials: "include",
+      headers,
+    })
+      .then((res) => {
+        if (res.ok) return res.json();
+        throw new Error("No valid session");
       })
-        .then((res) => {
-          if (res.ok) return res.json();
-          throw new Error("Invalid token");
-        })
-        .then((userData) => {
-          setUser(userData);
-        })
-        .catch(() => {
-          localStorage.removeItem("pcos_token");
-          setToken(null);
-        })
-        .finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
-    }
+      .then((userData) => {
+        setUser(userData);
+        if (savedToken) setToken(savedToken);
+      })
+      .catch(() => {
+        localStorage.removeItem("pcos_token");
+        setToken(null);
+        setUser(null);
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
+      credentials: "include",
     });
     if (!res.ok) {
       const data = await res.json();
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password, preferredLanguage }),
+      credentials: "include",
     });
     if (!res.ok) {
       const data = await res.json();
@@ -81,27 +84,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    const savedToken = localStorage.getItem("pcos_token");
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: savedToken ? { Authorization: `Bearer ${savedToken}` } : {},
+      });
+    } catch (error) {
+      console.error("Logout request failed:", error);
+    }
     localStorage.removeItem("pcos_token");
     setToken(null);
     setUser(null);
   }, []);
 
   const updateLanguage = useCallback(async (language: string) => {
-    if (!token) return;
+    const savedToken = localStorage.getItem("pcos_token");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (savedToken) headers["Authorization"] = `Bearer ${savedToken}`;
+
     const res = await fetch("/api/auth/language", {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
       body: JSON.stringify({ language }),
+      credentials: "include",
     });
     if (res.ok) {
       const userData = await res.json();
       setUser(userData);
     }
-  }, [token]);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, token, isLoading, login, signup, logout, updateLanguage }}>

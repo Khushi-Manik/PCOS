@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
@@ -11,9 +11,12 @@ import path from "path";
 import fs from "fs/promises";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import cookieParser from "cookie-parser";
 
 const execAsync = promisify(exec);
 const JWT_SECRET = process.env.SESSION_SECRET || "pcos-care-secret-key-2024";
+const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -106,33 +109,80 @@ function generateCNNFallbackPrediction(follicleCount: number = 0): any {
   return { hasPcos, confidence: parseFloat(confidence.toFixed(2)), follicleBasedPrediction: true };
 }
 
-function authenticateToken(req: any, res: any, next: any) {
+function extractToken(req: Request): string | null {
+  const cookie = req.cookies?.pcos_session;
+  if (cookie) return cookie;
   const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+  if (authHeader && authHeader.startsWith('Bearer ')) return authHeader.split(' ')[1];
+  return null;
+}
+
+async function authenticateToken(req: any, res: Response, next: NextFunction) {
+  const token = extractToken(req);
   if (!token) return res.status(401).json({ message: "Authentication required" });
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as any;
+    const dbSession = await storage.getSessionByToken(token);
+    if (!dbSession) {
+      res.clearCookie('pcos_session', { httpOnly: true, sameSite: 'lax', path: '/' });
+      return res.status(401).json({ message: "Session expired or invalidated" });
+    }
     req.user = decoded;
+    req.sessionToken = token;
     next();
-  } catch (err) {
-    return res.status(403).json({ message: "Invalid or expired token" });
+  } catch (err: any) {
+    res.clearCookie('pcos_session', { httpOnly: true, sameSite: 'lax', path: '/' });
+    if (err.name === 'TokenExpiredError') {
+      await storage.deleteSession(token);
+      return res.status(401).json({ message: "Session expired" });
+    }
+    return res.status(401).json({ message: "Invalid session" });
   }
 }
 
-function optionalAuth(req: any, res: any, next: any) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+async function optionalAuth(req: any, res: Response, next: NextFunction) {
+  const token = extractToken(req);
   if (token) {
     try {
       const decoded = jwt.verify(token, JWT_SECRET) as any;
-      req.user = decoded;
+      const dbSession = await storage.getSessionByToken(token);
+      if (dbSession) {
+        req.user = decoded;
+        req.sessionToken = token;
+      }
     } catch (err) {}
   }
   next();
 }
 
+function setSessionCookie(res: Response, token: string) {
+  res.cookie('pcos_session', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: SESSION_DURATION_MS,
+    path: '/',
+  });
+}
+
+function startSessionCleanup() {
+  setInterval(async () => {
+    try {
+      const cleaned = await storage.deleteExpiredSessions();
+      if (cleaned > 0) {
+        console.log(`Cleaned up ${cleaned} expired sessions`);
+      }
+    } catch (error) {
+      console.error('Session cleanup error:', error);
+    }
+  }, SESSION_CLEANUP_INTERVAL_MS);
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.use(cookieParser());
+
+  startSessionCleanup();
 
   // Auth: Signup
   app.post("/api/auth/signup", async (req, res) => {
@@ -146,7 +196,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(409).json({ message: "An account with this email already exists" });
       }
       const user = await storage.createUser({ name, email, password, preferredLanguage: preferredLanguage || "en" });
+      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
       const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
+      await storage.createSession({ userId: user.id, token, expiresAt });
+      setSessionCookie(res, token);
       res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
     } catch (error: any) {
       console.error('Signup error:', error);
@@ -169,12 +222,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!valid) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
+      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
       const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
+      await storage.createSession({ userId: user.id, token, expiresAt });
+      setSessionCookie(res, token);
       res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
     } catch (error: any) {
       console.error('Login error:', error);
       res.status(500).json({ message: error.message || "Login failed" });
     }
+  });
+
+  // Auth: Logout
+  app.post("/api/auth/logout", async (req: any, res) => {
+    const token = extractToken(req);
+    if (token) {
+      try {
+        await storage.deleteSession(token);
+      } catch (error) {
+        console.error('Logout session cleanup error:', error);
+      }
+    }
+    res.clearCookie('pcos_session', { httpOnly: true, sameSite: 'lax', path: '/' });
+    res.json({ message: "Logged out successfully" });
   });
 
   // Auth: Get current user
@@ -203,11 +273,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Clinical Assessment Prediction
-  app.post("/api/clinical/predict", optionalAuth, async (req: any, res) => {
+  app.post("/api/clinical/predict", authenticateToken, async (req: any, res) => {
     try {
       const validatedData = insertClinicalAssessmentSchema.parse({
         ...req.body,
-        userId: req.user?.id || null,
+        userId: req.user.id,
       });
       const bmi = validatedData.weight / Math.pow(validatedData.height / 100, 2);
       let assessment = await storage.createClinicalAssessment(validatedData);
@@ -239,7 +309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Ultrasound Analysis
-  app.post("/api/ultrasound/analyze", optionalAuth, upload.single('ultrasound'), async (req: any, res) => {
+  app.post("/api/ultrasound/analyze", authenticateToken, upload.single('ultrasound'), async (req: any, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No ultrasound image provided" });
       const imageBase64 = req.file.buffer.toString('base64');
@@ -247,7 +317,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const imagePath = `/uploads/ultrasound_${Date.now()}.${req.file.mimetype.split('/')[1]}`;
       let analysis = await storage.createUltrasoundAnalysis({
         assessmentId: req.body.assessmentId ? parseInt(req.body.assessmentId) : null,
-        userId: req.user?.id || null,
+        userId: req.user.id,
         originalImagePath: imagePath,
       });
       let cvResult: any = { follicleCount: 0, follicles: [], processedImage: null };
@@ -291,7 +361,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Chat Endpoint with RAG
-  app.post("/api/chat", optionalAuth, async (req: any, res) => {
+  app.post("/api/chat", authenticateToken, async (req: any, res) => {
     try {
       const { sessionId, message, assessmentId } = req.body;
       if (!sessionId || !message) {
@@ -301,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.createChatMessage({
         sessionId,
         assessmentId: assessmentId ? parseInt(assessmentId) : null,
-        userId: req.user?.id || null,
+        userId: req.user.id,
         role: 'user',
         content: message,
         retrievedContext: null,
@@ -330,7 +400,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.createChatMessage({
         sessionId,
         assessmentId: assessmentId ? parseInt(assessmentId) : null,
-        userId: req.user?.id || null,
+        userId: req.user.id,
         role: 'assistant',
         content: response.message,
         retrievedContext: response.retrievedContext,
@@ -343,10 +413,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get recent assessments
-  app.get("/api/assessments/recent", optionalAuth, async (req: any, res) => {
+  app.get("/api/assessments/recent", authenticateToken, async (req: any, res) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
-      const assessments = await storage.getRecentAssessments(limit, req.user?.id);
+      const assessments = await storage.getRecentAssessments(limit, req.user.id);
       res.json(assessments);
     } catch (error: any) {
       console.error('Get assessments error:', error);
@@ -355,7 +425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get chat messages
-  app.get("/api/chat/messages/:sessionId", async (req, res) => {
+  app.get("/api/chat/messages/:sessionId", authenticateToken, async (req: any, res) => {
     try {
       const { sessionId } = req.params;
       const messages = await storage.getChatMessages(sessionId);
