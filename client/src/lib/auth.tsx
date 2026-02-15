@@ -6,6 +6,8 @@ interface AuthUser {
   name: string;
   email: string;
   preferredLanguage: string;
+  needsPasswordSetup: boolean;
+  googleId: boolean;
 }
 
 interface AuthContextType {
@@ -14,6 +16,8 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string, preferredLanguage?: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
+  setupPassword: (password: string, confirmPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   updateLanguage: (language: string) => Promise<void>;
 }
@@ -84,6 +88,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const res = await fetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential }),
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.message || "Google sign-in failed");
+    }
+    const data = await res.json();
+    localStorage.setItem("pcos_token", data.token);
+    setToken(data.token);
+    setUser(data.user);
+  }, []);
+
+  const setupPassword = useCallback(async (password: string, confirmPassword: string) => {
+    const savedToken = localStorage.getItem("pcos_token");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (savedToken) headers["Authorization"] = `Bearer ${savedToken}`;
+
+    const res = await fetch("/api/auth/setup-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ password, confirmPassword }),
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.message || "Password setup failed");
+    }
+    const data = await res.json();
+    setUser(data.user);
+  }, []);
+
   const logout = useCallback(async () => {
     const savedToken = localStorage.getItem("pcos_token");
     try {
@@ -118,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, signup, logout, updateLanguage }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, signup, loginWithGoogle, setupPassword, logout, updateLanguage }}>
       {children}
     </AuthContext.Provider>
   );

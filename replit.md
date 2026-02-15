@@ -29,6 +29,10 @@ This is a fullstack JavaScript application with React frontend and Express backe
 ### 4. User Authentication
 - JWT-based authentication with bcryptjs password hashing
 - Signup/Login with email and password
+- Google Sign-In (OAuth 2.0) with automatic account linking
+- First-time Google users prompted to set up a password (can skip)
+- HTTP-only cookie session management with database-backed sessions
+- Automatic session cleanup (hourly)
 - Language preference stored per user
 - 7-day token expiration
 
@@ -71,7 +75,11 @@ This is a fullstack JavaScript application with React frontend and Express backe
 ### Auth
 - POST /api/auth/signup - Create account
 - POST /api/auth/login - Login
+- POST /api/auth/google - Google Sign-In (verify ID token, create/link user)
+- POST /api/auth/setup-password - Set password for Google users (requires auth)
+- POST /api/auth/logout - Logout (clear session)
 - GET /api/auth/me - Get current user (requires auth)
+- GET /api/auth/google-client-id - Get Google OAuth client ID
 - PATCH /api/auth/language - Update language preference (requires auth)
 
 ### Clinical
@@ -92,7 +100,7 @@ This is a fullstack JavaScript application with React frontend and Express backe
 ## Data Models (shared/schema.ts)
 
 ### Users
-- id (serial PK), name, email (unique), passwordHash, preferredLanguage (en/hi/mr), onboardingCompleted, createdAt
+- id (serial PK), name, email (unique), passwordHash (nullable for Google users), googleId (unique), needsPasswordSetup, preferredLanguage (en/hi/mr), onboardingCompleted, createdAt
 
 ### ClinicalAssessment
 - id (serial PK), userId (FK), age, weight, height, bmi, cycleRegularity, cycleLength, hairGrowth, pimples, hairLoss, weightGain, skinDarkening, marriageStatus, fastFood, hasPcos, confidence, createdAt

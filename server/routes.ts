@@ -12,11 +12,15 @@ import fs from "fs/promises";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import cookieParser from "cookie-parser";
+import { OAuth2Client } from "google-auth-library";
 
 const execAsync = promisify(exec);
 const JWT_SECRET = process.env.SESSION_SECRET || "pcos-care-secret-key-2024";
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+
+const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -166,6 +170,29 @@ function setSessionCookie(res: Response, token: string) {
   });
 }
 
+function createSessionToken(user: { id: number; email: string; name: string }) {
+  return jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+async function createAndSetSession(res: Response, user: { id: number; email: string; name: string }) {
+  const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
+  const token = createSessionToken(user);
+  await storage.createSession({ userId: user.id, token, expiresAt });
+  setSessionCookie(res, token);
+  return token;
+}
+
+function sanitizeUser(user: any) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    preferredLanguage: user.preferredLanguage,
+    needsPasswordSetup: user.needsPasswordSetup,
+    googleId: user.googleId ? true : false,
+  };
+}
+
 function startSessionCleanup() {
   setInterval(async () => {
     try {
@@ -184,30 +211,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   startSessionCleanup();
 
-  // Auth: Signup
+  app.get("/api/auth/google-client-id", (req, res) => {
+    res.json({ clientId: GOOGLE_CLIENT_ID || null });
+  });
+
   app.post("/api/auth/signup", async (req, res) => {
     try {
       const { name, email, password, preferredLanguage } = req.body;
       if (!name || !email || !password) {
         return res.status(400).json({ message: "Name, email and password are required" });
       }
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
       const existing = await storage.getUserByEmail(email);
       if (existing) {
         return res.status(409).json({ message: "An account with this email already exists" });
       }
       const user = await storage.createUser({ name, email, password, preferredLanguage: preferredLanguage || "en" });
-      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-      const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
-      await storage.createSession({ userId: user.id, token, expiresAt });
-      setSessionCookie(res, token);
-      res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
+      const token = await createAndSetSession(res, user);
+      res.json({ user: sanitizeUser(user), token });
     } catch (error: any) {
       console.error('Signup error:', error);
       res.status(500).json({ message: error.message || "Signup failed" });
     }
   });
 
-  // Auth: Login
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { email, password } = req.body;
@@ -218,22 +247,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
+      if (!user.passwordHash) {
+        return res.status(401).json({ message: "This account uses Google Sign-In. Please sign in with Google or set up a password first." });
+      }
       const valid = await bcrypt.compare(password, user.passwordHash);
       if (!valid) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
-      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-      const token = jwt.sign({ id: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: '7d' });
-      await storage.createSession({ userId: user.id, token, expiresAt });
-      setSessionCookie(res, token);
-      res.json({ user: { id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage }, token });
+      const token = await createAndSetSession(res, user);
+      res.json({ user: sanitizeUser(user), token });
     } catch (error: any) {
       console.error('Login error:', error);
       res.status(500).json({ message: error.message || "Login failed" });
     }
   });
 
-  // Auth: Logout
+  app.post("/api/auth/google", async (req, res) => {
+    try {
+      const { credential } = req.body;
+      if (!credential) {
+        return res.status(400).json({ message: "Google credential is required" });
+      }
+      if (!googleClient || !GOOGLE_CLIENT_ID) {
+        return res.status(500).json({ message: "Google Sign-In is not configured on the server" });
+      }
+
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return res.status(401).json({ message: "Invalid Google token" });
+      }
+
+      const { sub: googleId, email, name, picture } = payload;
+
+      let user = await storage.getUserByGoogleId(googleId!);
+
+      if (!user) {
+        const existingByEmail = await storage.getUserByEmail(email!);
+        if (existingByEmail) {
+          await storage.linkGoogleId(existingByEmail.id, googleId!);
+          user = await storage.getUser(existingByEmail.id);
+        } else {
+          user = await storage.createGoogleUser({
+            name: name || email!.split('@')[0],
+            email: email!,
+            googleId: googleId!,
+          });
+        }
+      }
+
+      if (!user) {
+        return res.status(500).json({ message: "Failed to create or find user" });
+      }
+
+      const token = await createAndSetSession(res, user);
+      res.json({ user: sanitizeUser(user), token });
+    } catch (error: any) {
+      console.error('Google auth error:', error);
+      if (error.message?.includes('Token used too late') || error.message?.includes('Invalid token')) {
+        return res.status(401).json({ message: "Google sign-in expired. Please try again." });
+      }
+      res.status(500).json({ message: "Google sign-in failed. Please try again." });
+    }
+  });
+
+  app.post("/api/auth/setup-password", authenticateToken, async (req: any, res) => {
+    try {
+      const { password, confirmPassword } = req.body;
+      if (!password || password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      if (password !== confirmPassword) {
+        return res.status(400).json({ message: "Passwords don't match" });
+      }
+      const user = await storage.setUserPassword(req.user.id, password);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json({ user: sanitizeUser(user) });
+    } catch (error: any) {
+      console.error('Setup password error:', error);
+      res.status(500).json({ message: "Failed to set up password" });
+    }
+  });
+
+  app.post("/api/auth/skip-password-setup", authenticateToken, async (req: any, res) => {
+    try {
+      const user = await storage.skipPasswordSetup(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json({ user: sanitizeUser(user) });
+    } catch (error: any) {
+      console.error('Skip password setup error:', error);
+      res.status(500).json({ message: "Failed to skip password setup" });
+    }
+  });
+
   app.post("/api/auth/logout", async (req: any, res) => {
     const token = extractToken(req);
     if (token) {
@@ -247,18 +360,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ message: "Logged out successfully" });
   });
 
-  // Auth: Get current user
   app.get("/api/auth/me", authenticateToken, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
       if (!user) return res.status(404).json({ message: "User not found" });
-      res.json({ id: user.id, name: user.name, email: user.email, preferredLanguage: user.preferredLanguage });
+      res.json(sanitizeUser(user));
     } catch (error: any) {
       res.status(500).json({ message: "Failed to get user" });
     }
   });
 
-  // Auth: Update language preference
   app.patch("/api/auth/language", authenticateToken, async (req: any, res) => {
     try {
       const { language } = req.body;
@@ -266,13 +377,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid language. Supported: en, hi, mr" });
       }
       const user = await storage.updateUserLanguage(req.user.id, language);
-      res.json({ id: user?.id, name: user?.name, email: user?.email, preferredLanguage: user?.preferredLanguage });
+      res.json(sanitizeUser(user));
     } catch (error: any) {
       res.status(500).json({ message: "Failed to update language" });
     }
   });
 
-  // Clinical Assessment Prediction
   app.post("/api/clinical/predict", authenticateToken, async (req: any, res) => {
     try {
       const validatedData = insertClinicalAssessmentSchema.parse({
@@ -308,7 +418,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Ultrasound Analysis
   app.post("/api/ultrasound/analyze", authenticateToken, upload.single('ultrasound'), async (req: any, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No ultrasound image provided" });
@@ -360,7 +469,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Chat Endpoint with RAG
   app.post("/api/chat", authenticateToken, async (req: any, res) => {
     try {
       const { sessionId, message, assessmentId } = req.body;
@@ -412,7 +520,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get recent assessments
   app.get("/api/assessments/recent", authenticateToken, async (req: any, res) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
@@ -424,7 +531,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get chat messages
   app.get("/api/chat/messages/:sessionId", authenticateToken, async (req: any, res) => {
     try {
       const { sessionId } = req.params;
@@ -436,7 +542,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get user chat history
   app.get("/api/chat/history", authenticateToken, async (req: any, res) => {
     try {
       const messages = await storage.getChatMessagesByUser(req.user.id);
@@ -446,7 +551,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // DB health check
   app.get("/api/health", async (req, res) => {
     try {
       const { pool } = await import("./db");

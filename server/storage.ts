@@ -25,7 +25,12 @@ import bcrypt from "bcryptjs";
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
   createUser(user: { name: string; email: string; password: string; preferredLanguage?: string }): Promise<User>;
+  createGoogleUser(user: { name: string; email: string; googleId: string; preferredLanguage?: string }): Promise<User>;
+  setUserPassword(id: number, password: string): Promise<User | undefined>;
+  skipPasswordSetup(id: number): Promise<User | undefined>;
+  linkGoogleId(id: number, googleId: string): Promise<User | undefined>;
   updateUserLanguage(id: number, language: string): Promise<User | undefined>;
 
   createSession(session: InsertSession): Promise<Session>;
@@ -62,6 +67,11 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
+    return user;
+  }
+
   async createUser(userData: { name: string; email: string; password: string; preferredLanguage?: string }): Promise<User> {
     const passwordHash = await bcrypt.hash(userData.password, 10);
     const [user] = await db.insert(users).values({
@@ -70,7 +80,42 @@ export class DatabaseStorage implements IStorage {
       passwordHash,
       preferredLanguage: userData.preferredLanguage || "en",
       onboardingCompleted: false,
+      needsPasswordSetup: false,
     }).returning();
+    return user;
+  }
+
+  async createGoogleUser(userData: { name: string; email: string; googleId: string; preferredLanguage?: string }): Promise<User> {
+    const [user] = await db.insert(users).values({
+      name: userData.name,
+      email: userData.email,
+      googleId: userData.googleId,
+      passwordHash: null,
+      preferredLanguage: userData.preferredLanguage || "en",
+      onboardingCompleted: false,
+      needsPasswordSetup: true,
+    }).returning();
+    return user;
+  }
+
+  async setUserPassword(id: number, password: string): Promise<User | undefined> {
+    const passwordHash = await bcrypt.hash(password, 10);
+    const [user] = await db.update(users).set({
+      passwordHash,
+      needsPasswordSetup: false,
+    }).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async skipPasswordSetup(id: number): Promise<User | undefined> {
+    const [user] = await db.update(users).set({
+      needsPasswordSetup: false,
+    }).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async linkGoogleId(id: number, googleId: string): Promise<User | undefined> {
+    const [user] = await db.update(users).set({ googleId }).where(eq(users.id, id)).returning();
     return user;
   }
 
