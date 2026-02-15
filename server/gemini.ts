@@ -109,10 +109,17 @@ function retrieveRelevantContext(query: string, topK: number = 3): Array<{
     .filter(item => item.relevance > 0);
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  hi: "Hindi (हिन्दी)",
+  mr: "Marathi (मराठी)",
+};
+
 export async function chatWithRAG(
   userMessage: string,
   clinicalContext?: any,
-  conversationHistory?: Array<{ role: string; content: string }>
+  conversationHistory?: Array<{ role: string; content: string }>,
+  language?: string
 ): Promise<{
   message: string;
   retrievedContext: Array<{
@@ -189,8 +196,18 @@ export async function chatWithRAG(
       }
     }
     
-    // Create system prompt
+    const langName = language && language !== 'en' ? LANGUAGE_NAMES[language] || null : null;
+
     const systemPrompt = `You are a warm, empathetic PCOS lifestyle advisor having a one-on-one conversation with someone seeking help.
+${langName ? `
+LANGUAGE INSTRUCTION:
+You MUST respond entirely in ${langName}. The user prefers to communicate in ${langName}.
+- Write all your responses in ${langName} script and language
+- Use natural, conversational ${langName} (not machine-translated)
+- Medical/technical terms can remain in English if there is no common equivalent, but explain them in ${langName}
+- If the user writes in English, still respond in ${langName}
+- Do NOT mix languages unless using specific medical terms that are better understood in English
+` : ''}
 
 YOUR CONVERSATION STYLE:
 - Be conversational, friendly, and supportive - like talking to a friend who's also a healthcare expert

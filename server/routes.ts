@@ -519,7 +519,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/chat", authenticateToken, async (req: any, res) => {
     try {
-      const { sessionId, message, assessmentId } = req.body;
+      const { sessionId, message, assessmentId, language } = req.body;
       if (!sessionId || !message) {
         return res.status(400).json({ message: "Session ID and message are required" });
       }
@@ -553,7 +553,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         }
       }
-      const response = await chatWithRAG(message, clinicalContext, conversationHistory);
+      const userLang = language || req.user?.preferredLanguage || 'en';
+      const response = await chatWithRAG(message, clinicalContext, conversationHistory, userLang);
       await storage.createChatMessage({
         sessionId,
         assessmentId: assessmentId ? parseInt(assessmentId) : null,

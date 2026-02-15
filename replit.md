@@ -152,3 +152,6 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - Auth headers automatically included in all API requests
 - Chat history and assessments scoped per user
 - Added sentiment_logs table for future sentiment tracking
+- Chatbot (Gemini) now responds in user's preferred language (Hindi/Marathi) via system prompt instruction
+- Chat page fully internationalized with i18n translations for all UI text
+- Language sent from frontend to chat API, with fallback chain: request body > user.preferredLanguage > 'en'
