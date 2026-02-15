@@ -1,4 +1,4 @@
-import { eq, desc, asc, lt, and } from "drizzle-orm";
+import { eq, desc, asc, lt, gt, and, sql, count } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -140,7 +140,7 @@ export class DatabaseStorage implements IStorage {
 
   async getSessionByToken(token: string): Promise<Session | undefined> {
     const [session] = await db.select().from(sessions)
-      .where(and(eq(sessions.token, token), lt(new Date(), sessions.expiresAt)));
+      .where(and(eq(sessions.token, token), gt(sessions.expiresAt, new Date())));
     return session;
   }
 
@@ -232,16 +232,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSentimentSummary(userId: number): Promise<{ positive: number; neutral: number; negative: number; total: number; recentLogs: SentimentLog[] }> {
-    const logs = await db.select().from(sentimentLogs)
+    const counts = await db.select({
+      sentiment: sentimentLogs.sentiment,
+      count: count(),
+    }).from(sentimentLogs)
       .where(eq(sentimentLogs.userId, userId))
-      .orderBy(desc(sentimentLogs.createdAt));
+      .groupBy(sentimentLogs.sentiment);
 
-    const positive = logs.filter(l => l.sentiment === 'Positive').length;
-    const neutral = logs.filter(l => l.sentiment === 'Neutral').length;
-    const negative = logs.filter(l => l.sentiment === 'Negative').length;
-    const recentLogs = logs.slice(0, 10);
+    let positive = 0, neutral = 0, negative = 0;
+    for (const row of counts) {
+      if (row.sentiment === 'Positive') positive = Number(row.count);
+      else if (row.sentiment === 'Neutral') neutral = Number(row.count);
+      else if (row.sentiment === 'Negative') negative = Number(row.count);
+    }
 
-    return { positive, neutral, negative, total: logs.length, recentLogs };
+    const recentLogs = await db.select().from(sentimentLogs)
+      .where(eq(sentimentLogs.userId, userId))
+      .orderBy(desc(sentimentLogs.createdAt))
+      .limit(10);
+
+    return { positive, neutral, negative, total: positive + neutral + negative, recentLogs };
   }
 }
 

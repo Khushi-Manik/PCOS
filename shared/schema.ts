@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, json, boolean, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, json, boolean, serial, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -54,7 +54,10 @@ export const clinicalAssessments = pgTable("clinical_assessments", {
   hasPcos: boolean("has_pcos"),
   confidence: real("confidence"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_clinical_user_id").on(table.userId),
+  index("idx_clinical_created_at").on(table.createdAt),
+]);
 
 export const insertClinicalAssessmentSchema = createInsertSchema(clinicalAssessments).omit({
   id: true,
@@ -120,7 +123,10 @@ export const chatMessages = pgTable("chat_messages", {
     relevance: number;
   }>>(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_chat_user_id").on(table.userId),
+  index("idx_chat_session_id").on(table.sessionId),
+]);
 
 export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
   id: true,
@@ -136,7 +142,10 @@ export const sessions = pgTable("sessions", {
   token: text("token").notNull().unique(),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_sessions_token").on(table.token),
+  index("idx_sessions_expires_at").on(table.expiresAt),
+]);
 
 export const insertSessionSchema = createInsertSchema(sessions).omit({
   id: true,
@@ -153,7 +162,9 @@ export const sentimentLogs = pgTable("sentiment_logs", {
   sentiment: text("sentiment").notNull(),
   confidence: real("confidence"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_sentiment_user_id").on(table.userId),
+]);
 
 export const insertSentimentLogSchema = createInsertSchema(sentimentLogs).omit({
   id: true,

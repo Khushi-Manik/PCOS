@@ -65,16 +65,9 @@ export default function ClinicalAssessment() {
   const mutation = useMutation({
     mutationFn: async (data: ClinicalFormData) => {
       const response = await apiRequest("POST", "/api/clinical/predict", data);
-      const result = await response.json();
-      console.log('API Response:', result);
-      console.log('BMI:', result.bmi);
-      console.log('Cycle Regularity:', result.cycleRegularity);
-      console.log('Has PCOS:', result.hasPcos);
-      console.log('Confidence:', result.confidence);
-      return result;
+      return await response.json();
     },
     onSuccess: (data) => {
-      console.log('Setting results:', data);
       setResults(data);
       setShowResults(true);
       queryClient.invalidateQueries({ queryKey: ["/api/assessments/recent"] });
