@@ -3,7 +3,7 @@ import { useDropzone } from "react-dropzone";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Upload, Image as ImageIcon, ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Loader2, Upload, Image as ImageIcon, ArrowLeft, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Link } from "wouter";

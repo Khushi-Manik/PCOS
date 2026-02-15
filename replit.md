@@ -130,6 +130,15 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - GEMINI_API_KEY - Google Gemini API key
 - SESSION_SECRET - JWT signing secret
 
+## Pages
+- `/` - Public landing page
+- `/login`, `/signup` - Auth pages
+- `/dashboard` - Main dashboard (protected)
+- `/assessment` - Clinical assessment (protected)
+- `/ultrasound` - Ultrasound analysis (protected)
+- `/chat` - AI lifestyle chatbot (protected)
+- `/profile` - User profile with health dashboard (protected)
+
 ## Recent Changes (February 15, 2026)
 - Added sentiment analysis for chat messages using VADER (free, open-source NLP)
 - Sentiment runs asynchronously to avoid slowing chatbot responses

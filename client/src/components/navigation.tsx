@@ -76,6 +76,12 @@ export function Navigation() {
                   {t("nav.chat")}
                 </Button>
               </Link>
+              <Link href="/profile">
+                <Button variant={isActive('/profile') ? 'default' : 'ghost'} className="gap-2" data-testid="nav-profile">
+                  <User className="w-4 h-4" />
+                  {t("nav.profile")}
+                </Button>
+              </Link>
             </nav>
           </div>
 
@@ -103,10 +109,12 @@ export function Navigation() {
 
             {user && (
               <div className="flex items-center gap-2">
-                <div className="hidden sm:flex items-center gap-1 text-sm text-muted-foreground">
-                  <User className="w-4 h-4" />
-                  <span data-testid="text-user-name">{user.name}</span>
-                </div>
+                <Link href="/profile">
+                  <Button variant="ghost" size="sm" className="hidden sm:flex items-center gap-1 text-sm text-muted-foreground" data-testid="button-user-profile">
+                    <User className="w-4 h-4" />
+                    <span data-testid="text-user-name">{user.name}</span>
+                  </Button>
+                </Link>
                 <Button variant="ghost" size="icon" onClick={handleLogout} data-testid="button-logout" aria-label="Logout">
                   <LogOut className="w-5 h-5" />
                 </Button>
@@ -139,6 +147,12 @@ export function Navigation() {
           <Button variant={isActive('/chat') ? 'default' : 'ghost'} size="sm" className="gap-2" data-testid="nav-mobile-chat">
             <MessageSquare className="w-4 h-4" />
             <span className="text-xs">{t("nav.chat")}</span>
+          </Button>
+        </Link>
+        <Link href="/profile">
+          <Button variant={isActive('/profile') ? 'default' : 'ghost'} size="sm" className="gap-2" data-testid="nav-mobile-profile">
+            <User className="w-4 h-4" />
+            <span className="text-xs">{t("nav.profile")}</span>
           </Button>
         </Link>
       </div>

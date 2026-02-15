@@ -12,6 +12,7 @@ import ClinicalAssessment from "@/pages/clinical-assessment";
 import UltrasoundAnalysis from "@/pages/ultrasound-analysis";
 import LifestyleChat from "@/pages/lifestyle-chat";
 import AuthPage from "@/pages/auth-page";
+import Profile from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 import type { ReactNode } from "react";
 
@@ -69,6 +70,9 @@ function AppRoutes() {
       </Route>
       <Route path="/chat">
         <ProtectedRoute><LifestyleChat /></ProtectedRoute>
+      </Route>
+      <Route path="/profile">
+        <ProtectedRoute><Profile /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>

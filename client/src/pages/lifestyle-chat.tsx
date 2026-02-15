@@ -28,7 +28,7 @@ interface Message {
 }
 
 interface ClinicalAssessment {
-  id: string;
+  id: number;
   age: number;
   weight: number;
   height: number;
@@ -50,7 +50,7 @@ export default function LifestyleChat() {
   const { t, language } = useI18n();
   const [sessionId] = useState(() => `session-${Date.now()}`);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [assessmentId, setAssessmentId] = useState<string | null>(null);
+  const [assessmentId, setAssessmentId] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
 
   const handleVoiceTranscript = useCallback((text: string) => {
@@ -67,11 +67,6 @@ export default function LifestyleChat() {
 
   const { data: assessments } = useQuery<ClinicalAssessment[]>({
     queryKey: ['/api/assessments/recent'],
-    queryFn: async () => {
-      const response = await fetch('/api/assessments/recent?limit=1');
-      if (!response.ok) throw new Error('Failed to fetch assessments');
-      return response.json();
-    },
   });
 
   useEffect(() => {

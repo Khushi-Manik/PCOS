@@ -55,17 +55,17 @@ export default function Dashboard() {
 
       <div className="max-w-7xl mx-auto px-6 py-12">
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold mb-6">Your Journey</h2>
+          <h2 className="text-2xl font-semibold mb-6">{t("dashboard.yourJourney")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <StepCard icon={Activity} title={t("dashboard.clinical")} description="Complete health questionnaire" completed={!!hasCompletedClinical} step={1} />
-            <StepCard icon={Image} title={t("dashboard.ultrasound")} description="Upload ultrasound images" completed={false} step={2} />
-            <StepCard icon={FileText} title="View Results" description="Review analysis results" completed={!!hasCompletedClinical} step={3} />
-            <StepCard icon={MessageSquare} title={t("dashboard.chat")} description="Chat with AI assistant" completed={false} step={4} />
+            <StepCard icon={Activity} title={t("dashboard.clinical")} description={t("dashboard.stepClinicalDesc")} completed={!!hasCompletedClinical} step={1} t={t} />
+            <StepCard icon={Image} title={t("dashboard.ultrasound")} description={t("dashboard.stepUltrasoundDesc")} completed={false} step={2} t={t} />
+            <StepCard icon={FileText} title={t("dashboard.stepResultsTitle")} description={t("dashboard.stepResultsDesc")} completed={!!hasCompletedClinical} step={3} t={t} />
+            <StepCard icon={MessageSquare} title={t("dashboard.chat")} description={t("dashboard.stepChatDesc")} completed={false} step={4} t={t} />
           </div>
         </div>
 
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold mb-6">Quick Access</h2>
+          <h2 className="text-2xl font-semibold mb-6">{t("dashboard.quickAccess")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <QuickAccessCard icon={Activity} title={t("dashboard.clinical")} description={t("dashboard.clinicalDesc")} link="/assessment" buttonText={t("dashboard.startAssessment")} testId="card-clinical" />
             <QuickAccessCard icon={Image} title={t("dashboard.ultrasound")} description={t("dashboard.ultrasoundDesc")} link="/ultrasound" buttonText={t("ultrasound.upload")} testId="card-ultrasound" />
@@ -206,8 +206,7 @@ export default function Dashboard() {
 
         <div className="mt-12 p-6 bg-muted/50 rounded-md border border-border">
           <p className="text-sm text-muted-foreground">
-            <strong className="text-foreground">Medical Disclaimer:</strong> This is a screening and educational tool.
-            Results should not be used as a substitute for professional medical advice, diagnosis, or treatment.
+            <strong className="text-foreground">{t("dashboard.disclaimer")}:</strong> {t("dashboard.disclaimerText")}
           </p>
         </div>
       </div>
@@ -215,8 +214,8 @@ export default function Dashboard() {
   );
 }
 
-function StepCard({ icon: Icon, title, description, completed, step }: {
-  icon: any; title: string; description: string; completed: boolean; step: number;
+function StepCard({ icon: Icon, title, description, completed, step, t }: {
+  icon: any; title: string; description: string; completed: boolean; step: number; t: (key: string) => string;
 }) {
   return (
     <Card className={`transition-all ${completed ? 'border-primary' : ''}`}>
@@ -225,7 +224,7 @@ function StepCard({ icon: Icon, title, description, completed, step }: {
           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${completed ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
             {completed ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
           </div>
-          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Step {step}</div>
+          <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("dashboard.step")} {step}</div>
         </div>
         <CardTitle className="text-base flex items-center gap-2">
           <Icon className="w-4 h-4" />
