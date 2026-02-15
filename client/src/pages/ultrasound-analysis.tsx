@@ -519,7 +519,7 @@ export default function UltrasoundAnalysis() {
             <Link href="/chat">
               <Button size="lg" data-testid="button-get-guidance">Get Lifestyle Guidance</Button>
             </Link>
-            <Link href="/">
+            <Link href="/dashboard">
               <Button size="lg" variant="outline" data-testid="button-back-dashboard">Back to Dashboard</Button>
             </Link>
           </div>
@@ -532,7 +532,7 @@ export default function UltrasoundAnalysis() {
     <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto px-6 py-12">
         <div className="mb-8">
-          <Link href="/">
+          <Link href="/dashboard">
             <Button variant="ghost" className="mb-4" data-testid="button-back-home">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Dashboard

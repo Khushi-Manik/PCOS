@@ -39,7 +39,7 @@ export default function SetupPassword() {
     try {
       await setupPassword(password, confirmPassword);
       toast({ title: t("auth.passwordSetupSuccess") });
-      setLocation("/");
+      setLocation("/dashboard");
     } catch (error: any) {
       setFormError(error.message || "Failed to set up password");
     } finally {
@@ -60,12 +60,12 @@ export default function SetupPassword() {
       });
       if (res.ok) {
         await res.json();
-        window.location.href = "/";
+        window.location.href = "/dashboard";
       } else {
-        setLocation("/");
+        setLocation("/dashboard");
       }
     } catch {
-      setLocation("/");
+      setLocation("/dashboard");
     }
   };
 

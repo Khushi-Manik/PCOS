@@ -28,13 +28,13 @@ export function Navigation() {
   };
 
   const isActive = (path: string) => {
-    if (path === '/') return location === '/';
-    return location.startsWith(path);
+    if (path === '/dashboard') return location === '/dashboard';
+    return location.startsWith(path) && path !== '/dashboard';
   };
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = '/auth';
+    window.location.href = '/';
   };
 
   return (
@@ -42,7 +42,7 @@ export function Navigation() {
       <div className="max-w-7xl mx-auto px-6">
         <div className="flex h-16 items-center justify-between gap-2">
           <div className="flex items-center gap-8">
-            <Link href="/">
+            <Link href="/dashboard">
               <div className="flex items-center gap-2 cursor-pointer" data-testid="link-logo">
                 <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
                   <Activity className="w-5 h-5 text-primary-foreground" />
@@ -52,8 +52,8 @@ export function Navigation() {
             </Link>
 
             <nav className="hidden md:flex items-center gap-1">
-              <Link href="/">
-                <Button variant={isActive('/') && location === '/' ? 'default' : 'ghost'} className="gap-2" data-testid="nav-dashboard">
+              <Link href="/dashboard">
+                <Button variant={isActive('/dashboard') ? 'default' : 'ghost'} className="gap-2" data-testid="nav-dashboard">
                   <Home className="w-4 h-4" />
                   {t("nav.dashboard")}
                 </Button>
@@ -117,8 +117,8 @@ export function Navigation() {
       </div>
 
       <div className="md:hidden border-t px-6 py-2 flex items-center gap-1 overflow-x-auto">
-        <Link href="/">
-          <Button variant={isActive('/') && location === '/' ? 'default' : 'ghost'} size="sm" className="gap-2" data-testid="nav-mobile-dashboard">
+        <Link href="/dashboard">
+          <Button variant={isActive('/dashboard') ? 'default' : 'ghost'} size="sm" className="gap-2" data-testid="nav-mobile-dashboard">
             <Home className="w-4 h-4" />
             <span className="text-xs">{t("nav.dashboard")}</span>
           </Button>

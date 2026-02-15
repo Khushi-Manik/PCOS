@@ -230,7 +230,7 @@ export default function LifestyleChat() {
       <div className="border-b bg-card">
         <div className="max-w-5xl mx-auto px-6 py-4">
           <div className="flex items-center gap-4">
-            <Link href="/">
+            <Link href="/dashboard">
               <Button variant="ghost" size="icon" data-testid="button-back-home">
                 <ArrowLeft className="w-4 h-4" />
               </Button>

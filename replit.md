@@ -162,3 +162,9 @@ This is a fullstack JavaScript application with React frontend and Express backe
 - Microphone permission requested on demand, graceful error handling for denied access or unsupported browsers
 - useVoice hook (client/src/hooks/use-voice.ts) encapsulates all voice logic
 - Voice i18n translations added for all 3 languages
+- Restructured routing: public landing page at "/", auth pages at "/login" and "/signup", protected app at "/dashboard"
+- ProtectedRoute component redirects unauthenticated users to /login
+- Auth pages redirect logged-in users to /dashboard
+- Landing page shows Login/Signup for guests, "Go to Dashboard" for authenticated users
+- All internal navigation links updated from "/" to "/dashboard"
+- Landing page i18n translations added for all 3 languages

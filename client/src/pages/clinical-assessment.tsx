@@ -188,7 +188,7 @@ export default function ClinicalAssessment() {
     <div className="min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-6 py-12">
         <div className="mb-8">
-          <Link href="/">
+          <Link href="/dashboard">
             <Button variant="ghost" className="mb-4" data-testid="button-back-home">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Dashboard

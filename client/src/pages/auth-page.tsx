@@ -24,8 +24,8 @@ declare global {
   }
 }
 
-export default function AuthPage() {
-  const [isLogin, setIsLogin] = useState(true);
+export default function AuthPage({ mode = "login" }: { mode?: "login" | "signup" }) {
+  const [isLogin, setIsLogin] = useState(mode === "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -38,10 +38,20 @@ export default function AuthPage() {
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
-  const { login, signup, loginWithGoogle } = useAuth();
+  const { user, login, signup, loginWithGoogle } = useAuth();
   const { t } = useI18n();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (user) {
+      setLocation("/dashboard");
+    }
+  }, [user, setLocation]);
+
+  useEffect(() => {
+    setIsLogin(mode === "login");
+  }, [mode]);
 
   useEffect(() => {
     fetch("/api/auth/google-client-id")
@@ -61,7 +71,7 @@ export default function AuthPage() {
       setFormError(null);
       try {
         await loginWithGoogle(response.credential);
-        setLocation("/");
+        setLocation("/dashboard");
       } catch (error: any) {
         setFormError(error.message || "Google sign-in failed");
         toast({ title: error.message || "Google sign-in failed", variant: "destructive" });
@@ -169,7 +179,7 @@ export default function AuthPage() {
       } else {
         await signup(name, email, password, selectedLang);
       }
-      setLocation("/");
+      setLocation("/dashboard");
     } catch (error: any) {
       setFormError(error.message || "Authentication failed");
     } finally {
@@ -178,12 +188,7 @@ export default function AuthPage() {
   };
 
   const toggleMode = () => {
-    setIsLogin(!isLogin);
-    setFormError(null);
-    setEmail("");
-    setPassword("");
-    setName("");
-    setConfirmPassword("");
+    setLocation(isLogin ? "/signup" : "/login");
   };
 
   return (
