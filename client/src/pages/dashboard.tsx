@@ -5,10 +5,12 @@ import { Activity, Image, MessageSquare, FileText, CheckCircle2, Circle } from "
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { OnboardingTour } from "@/components/onboarding-tour";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { t } = useI18n();
+  const showOnboarding = user && !user.onboardingCompleted;
   const { data: assessments } = useQuery<any[]>({
     queryKey: ["/api/assessments/recent"],
   });
@@ -17,6 +19,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
+      {showOnboarding && <OnboardingTour />}
       <div className="relative bg-gradient-to-br from-primary/10 via-background to-accent/10 border-b">
         <div className="max-w-7xl mx-auto px-6 py-16 lg:py-24">
           <div className="max-w-3xl">

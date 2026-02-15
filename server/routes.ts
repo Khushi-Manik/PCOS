@@ -189,6 +189,7 @@ function sanitizeUser(user: any) {
     email: user.email,
     preferredLanguage: user.preferredLanguage,
     needsPasswordSetup: user.needsPasswordSetup,
+    onboardingCompleted: user.onboardingCompleted,
     googleId: user.googleId ? true : false,
   };
 }
@@ -380,6 +381,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(sanitizeUser(user));
     } catch (error: any) {
       res.status(500).json({ message: "Failed to update language" });
+    }
+  });
+
+  app.patch("/api/auth/onboarding", authenticateToken, async (req: any, res) => {
+    try {
+      const user = await storage.completeOnboarding(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(sanitizeUser(user));
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to update onboarding status" });
     }
   });
 

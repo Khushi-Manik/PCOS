@@ -31,6 +31,7 @@ export interface IStorage {
   setUserPassword(id: number, password: string): Promise<User | undefined>;
   skipPasswordSetup(id: number): Promise<User | undefined>;
   linkGoogleId(id: number, googleId: string): Promise<User | undefined>;
+  completeOnboarding(id: number): Promise<User | undefined>;
   updateUserLanguage(id: number, language: string): Promise<User | undefined>;
 
   createSession(session: InsertSession): Promise<Session>;
@@ -110,6 +111,13 @@ export class DatabaseStorage implements IStorage {
   async skipPasswordSetup(id: number): Promise<User | undefined> {
     const [user] = await db.update(users).set({
       needsPasswordSetup: false,
+    }).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async completeOnboarding(id: number): Promise<User | undefined> {
+    const [user] = await db.update(users).set({
+      onboardingCompleted: true,
     }).where(eq(users.id, id)).returning();
     return user;
   }

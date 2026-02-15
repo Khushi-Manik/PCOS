@@ -7,6 +7,7 @@ interface AuthUser {
   email: string;
   preferredLanguage: string;
   needsPasswordSetup: boolean;
+  onboardingCompleted: boolean;
   googleId: boolean;
 }
 
@@ -18,6 +19,7 @@ interface AuthContextType {
   signup: (name: string, email: string, password: string, preferredLanguage?: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   setupPassword: (password: string, confirmPassword: string) => Promise<void>;
+  completeOnboarding: () => Promise<void>;
   logout: () => Promise<void>;
   updateLanguage: (language: string) => Promise<void>;
 }
@@ -124,6 +126,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
+  const completeOnboarding = useCallback(async () => {
+    const savedToken = localStorage.getItem("pcos_token");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (savedToken) headers["Authorization"] = `Bearer ${savedToken}`;
+
+    const res = await fetch("/api/auth/onboarding", {
+      method: "PATCH",
+      headers,
+      credentials: "include",
+    });
+    if (res.ok) {
+      const userData = await res.json();
+      setUser(userData);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     const savedToken = localStorage.getItem("pcos_token");
     try {
@@ -158,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, signup, loginWithGoogle, setupPassword, logout, updateLanguage }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, signup, loginWithGoogle, setupPassword, completeOnboarding, logout, updateLanguage }}>
       {children}
     </AuthContext.Provider>
   );
